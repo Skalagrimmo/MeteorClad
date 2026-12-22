@@ -22,3 +22,7 @@ and install MeteorClad-debug.apk. The SHA-256 can be checked in Termux:
     sha256sum -c apk-sha256.txt
 
 Install and test on J710FN and other target devices before merging.
+
+## v1.0 build baseline
+
+The version comes from version.lua. CI records the source commit/run ID in build-info.txt, validates the APK version, and retains the APK artifact for 30 days. Debug signing remains unchanged. The build is intended for direct installation and testing, not Play Store distribution.

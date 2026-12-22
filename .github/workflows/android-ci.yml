@@ -63,7 +63,8 @@ jobs:
           test -f "$runtime/app/src/embed/assets/main.lua"
           props="$runtime/gradle.properties"
           sed -i '/^app\.name_byte_array=/d; /^app\.name=/d; /^app\.application_id=/d; /^app\.orientation=/d; /^app\.version_code=/d; /^app\.version_name=/d' "$props"
-          printf '\napp.name=MeteorClad\napp.application_id=org.skalagrimmo.meteorclad\napp.orientation=landscape\napp.version_code=%s\napp.version_name=0.9-dev.%s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" >> "$props"
+          version=$(lua5.1 -e 'io.write(require("version"))')
+          printf '\napp.name=MeteorClad\napp.application_id=org.skalagrimmo.meteorclad\napp.orientation=landscape\napp.version_code=%s\napp.version_name=%s\n' "$GITHUB_RUN_NUMBER" "$version" >> "$props"
           # Debug normally adds x86_64; keep the two ARM ABIs needed by our phones.
           sed -i "/abiFilters += 'x86_64'/d" "$runtime/love/build.gradle"
 
@@ -107,6 +108,9 @@ jobs:
           grep -qx 'assets/main.lua' apk-files.txt
           grep -q '^lib/armeabi-v7a/.*\.so$' apk-files.txt
           grep -q '^lib/arm64-v8a/.*\.so$' apk-files.txt
+          version=$(lua5.1 -e 'io.write(require("version"))')
+          grep -Fq "versionName='$version'" dist/apk-info.txt
+          printf 'Version: %s\nCommit: %s\nRun: %s\n' "$version" "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/build-info.txt
           (cd dist && sha256sum MeteorClad-debug.apk > apk-sha256.txt)
           cat dist/apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
 
@@ -116,7 +120,7 @@ jobs:
           name: meteorclad-debug-apk
           path: dist/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload build failure diagnostics
         if: failure()

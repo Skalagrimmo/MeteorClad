@@ -17,6 +17,7 @@ local View = require("viewport")
 local Input = require("input")
 local Visual = require("visual")
 local Menu = require("menu")
+local Version = require("version")
 local paused = false
 local function setPaused(value)
     paused = value
@@ -68,7 +69,7 @@ local function loadInterfaceFont()
 end
 
 function love.load()
-    love.window.setTitle("MeteorClad - Astral Exchange (v0.9-dev)")
+    love.window.setTitle("MeteorClad - Astral Exchange (v"..Version..")")
     Input.mobile = love.system.getOS() == "Android" or love.system.getOS() == "iOS"
     View.width, View.height = Config.arena.width, Config.arena.height
     if Input.mobile then

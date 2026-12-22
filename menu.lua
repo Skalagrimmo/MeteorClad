@@ -1,4 +1,5 @@
 local V=require("visual")
+local Version=require("version")
 local M={}
 local font,small
 local function button(label,x,y,w,h)
@@ -30,7 +31,7 @@ function M:draw(state)
         g.printf("Мінімальний режим зберігає прості форми і вимикає декорації.",220,320,360,"center")
         button("НАЗАД",250,400,300,56)
     else
-        g.setColor(0.6,0.75,0.9); g.printf("ASTRAL EXCHANGE // 0.9-dev",0,178,800,"center")
+        g.setColor(0.6,0.75,0.9); g.printf("ASTRAL EXCHANGE // "..Version,0,178,800,"center")
         button("НОВИЙ ЗАБІГ",250,220,300,60)
         button("НАЛАШТУВАННЯ",250,294,300,60)
         button("ТЕСТ ПРОДУКТИВНОСТІ",250,368,300,60)
