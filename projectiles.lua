@@ -13,7 +13,7 @@ function Projectiles:clear()
     self.list = {}
 end
 
-function Projectiles:spawn(x, y, angle, speed, damage, owner)
+function Projectiles:spawn(x, y, angle, speed, damage, owner, splash, style)
     table.insert(self.list, {
         x = x,
         y = y,
@@ -22,7 +22,9 @@ function Projectiles:spawn(x, y, angle, speed, damage, owner)
         speed = speed,
         radius = 6,
         damage = damage,
-        owner = owner or "enemy"
+        owner = owner or "enemy",
+        splash = splash,
+        style = style
     })
 end
 
@@ -71,7 +73,12 @@ function Projectiles:update(dt)
         elseif p.owner == "player" then
             for _, e in ipairs(Enemies.list) do
                 if e.hp > 0 and Utils.dist(p.x, p.y, e.x, e.y) <= p.radius + e.radius then
-                    Enemies:damageArea(p.x, p.y, 45, p.damage)
+                    if p.splash==0 then
+                        e.hp=e.hp-p.damage
+                        e.hitFlash=0.12
+                    else
+                        Enemies:damageArea(p.x,p.y,p.splash or 45,p.damage)
+                    end
                     hit = true
                     break
                 end
@@ -92,7 +99,9 @@ function Projectiles:draw()
             love.graphics.setColor(1, 1, 1)
             love.graphics.circle("fill", p.x, p.y, p.radius * 0.4)
         else
-            love.graphics.setColor(0.2, 0.9, 1.0)
+            if p.style=="nebula_bloom" then love.graphics.setColor(0.85,0.35,0.95)
+            elseif p.style=="false_eye" then love.graphics.setColor(1,0.8,0.25)
+            else love.graphics.setColor(0.2,0.9,1.0) end
             love.graphics.circle("fill", p.x, p.y, p.radius)
             love.graphics.setColor(1, 1, 1)
             love.graphics.circle("fill", p.x, p.y, p.radius * 0.5)

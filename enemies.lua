@@ -97,6 +97,9 @@ function Enemies:kill(index)
 
     local Player = ctx.player
     ctx.game.score = ctx.game.score + e.xp
+    if not (ctx.benchmark and ctx.benchmark.open) then
+        ctx.game.shards=ctx.game.shards+math.max(1,math.floor(e.xp/10))
+    end
     if Player.lifesteal > 0 then
         Player.hp = math.min(Player.maxHp, Player.hp + Player.lifesteal)
     end
@@ -143,6 +146,9 @@ function Enemies:update(dt)
                 end
             end
 
+            if Player.eclipseTimer>0 and distanceSquared<=140*140 then
+                movementSpeed=movementSpeed*(1-0.15*(Player.relicRanks.pocket_eclipse or 0))
+            end
             if movementSpeed ~= 0 then
                 local directionX
                 local directionY

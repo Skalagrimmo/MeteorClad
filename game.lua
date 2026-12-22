@@ -9,6 +9,7 @@ local Game = {
 }
 
 local ctx
+local Reward = require("reward_pool")
 
 function Game:bind(gameCtx)
     ctx = gameCtx
@@ -19,6 +20,9 @@ function Game:reset()
     self.wave = 1
     self.waveTimer = 0
     self.score = 0
+    self.shards = 0
+    self.rewardOffers = {}
+    self.rerolled = false
     self.choices = {}
     self.choiceType = nil
 
@@ -88,6 +92,33 @@ function Game:selectUpgrade(index)
     end
 end
 
+function Game:openReward()
+    self.shards=self.shards+5+self.wave
+    self.rewardOffers=Reward.roll(ctx.player)
+    self.rerolled=false
+    self.state="reward"
+    ctx.projectiles:clear()
+end
+
+function Game:rerollReward()
+    if self.state~="reward" or self.rerolled or self.shards<10 then return false end
+    self.shards=self.shards-10
+    self.rerolled=true
+    self.rewardOffers=Reward.roll(ctx.player)
+    return true
+end
+
+function Game:selectReward(index)
+    if self.state~="reward" then return false end
+    if index~=0 and not Reward.apply(self.rewardOffers[index],ctx.player,self) then return false end
+    self.rewardOffers={}
+    self.wave=self.wave+1
+    self.waveTimer=0
+    self.state="playing"
+    ctx.enemies:spawnWave(self.wave)
+    return true
+end
+
 function Game:update(dt)
     if self.state ~= "playing" then return end
 
@@ -132,9 +163,23 @@ function Game:update(dt)
     if #ctx.enemies.list == 0 then
         self.waveTimer = self.waveTimer + dt
         if self.waveTimer >= ctx.config.arena.waveDelay then
-            self.wave = self.wave + 1
-            self.waveTimer = 0
-            ctx.enemies:spawnWave(self.wave)
+            if ctx.benchmark and ctx.benchmark.open then
+                self.wave = self.wave + 1
+                self.waveTimer = 0
+                ctx.enemies:spawnWave(self.wave)
+            else
+                -- Settle all remaining XP before showing the wave reward.
+                for _,orb in ipairs(ctx.loot.orbs) do
+                    ctx.player.xp=ctx.player.xp+orb.value
+                end
+                ctx.loot:clear()
+                ctx.projectiles:clear()
+                if ctx.player.xp>=ctx.player.xpToNext then
+                    self:triggerLevelUp()
+                else
+                    self:openReward()
+                end
+            end
         end
     end
 end
@@ -142,6 +187,10 @@ end
 function Game:keypressed(key)
     if key == "r" and self.state == "gameover" then
         self:reset()
+    elseif self.state == "reward" then
+        if key=="1" or key=="2" or key=="3" then self:selectReward(tonumber(key))
+        elseif key=="q" then self:rerollReward()
+        elseif key=="return" then self:selectReward(0) end
     elseif self.state == "levelup" then
         if key == "1" then self:selectUpgrade(1)
         elseif key == "2" then self:selectUpgrade(2)
@@ -152,7 +201,16 @@ function Game:keypressed(key)
 end
 
 function Game:mousepressed(x, y, button)
-    if self.state == "levelup" and button == 1 then
+    if self.state == "reward" and button == 1 then
+        for i=1,#self.rewardOffers do
+            local cx=110+(i-1)*200
+            if x>=cx and x<=cx+180 and y>=185 and y<=405 then self:selectReward(i); return end
+        end
+        if y>=435 and y<=485 then
+            if x>=110 and x<=390 then self:rerollReward()
+            elseif x>=410 and x<=690 then self:selectReward(0) end
+        end
+    elseif self.state == "levelup" and button == 1 then
         for i = 1, #self.choices do
             local cardX = 110 + (i - 1) * 200
             if x >= cardX and x <= cardX + 180 and y >= 200 and y <= 420 then

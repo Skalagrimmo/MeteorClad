@@ -3,6 +3,7 @@ local Player = {}
 
 local ctx
 local Input = require("input")
+local Arsenal = require("arsenal")
 
 function Player:bind(gameCtx)
     ctx = gameCtx
@@ -26,6 +27,10 @@ function Player:init()
     self.lifesteal = 0
     self.upgradeRanks = {}
     self.masteryRanks = {}
+    self.weaponRanks={meteor_edge=1}
+    self.relicRanks={}
+    self.weaponTimers={}
+    self.eclipseTimer,self.eclipseCooldown,self.eyeTimer,self.gravityFX=0,0,0,0
 
     -- Основна атака (ЛКМ)
     self.attackCooldown = 0.35
@@ -148,9 +153,11 @@ function Player:update(dt)
 
     self.x = Utils.clamp(self.x, self.radius, arena.width - self.radius)
     self.y = Utils.clamp(self.y, self.radius, arena.height - self.radius)
+    if not (ctx.benchmark and ctx.benchmark.open) then Arsenal.update(self,ctx,dt) end
 end
 
 function Player:draw()
+    Arsenal.draw(self)
     if self.isWhirlwinding then
         local progress = 1 - (self.whirlwindAnimTimer / self.whirlwindDuration)
         love.graphics.setColor(0.3, 0.85, 1, 0.35 * (1 - progress))
@@ -169,7 +176,7 @@ function Player:draw()
     love.graphics.circle("fill", self.x, self.y, self.radius)
 
     if self.isAttacking then
-        love.graphics.setColor(1, 1, 1, 0.6)
+        love.graphics.setColor(0.65, 0.8, 1, 0.6)
         love.graphics.arc("fill", self.x, self.y, self.attackRange, self.attackAngle - self.attackArc, self.attackAngle + self.attackArc)
     end
 end

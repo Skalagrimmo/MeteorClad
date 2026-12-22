@@ -49,15 +49,55 @@ function UI:draw()
     love.graphics.setColor(0.2, 0.95, 0.95)
     love.graphics.rectangle("fill", 15, 72, 95 * whirlReady, 8)
     love.graphics.setColor(1, 1, 1)
-    love.graphics.print(Input.mobile and "Вихор" or "Вихор (ПКМ)", 115, 69)
+    love.graphics.print(Input.mobile and "Halo Burst" or "Halo Burst (ПКМ)", 115, 69)
 
     -- HUD: Статистика
     love.graphics.print("Хвиля: " .. Game.wave, w - 100, 15)
     love.graphics.print("Очки: " .. Game.score, w - 100, 35)
     love.graphics.print("Шкода: " .. Player.damage, w - 100, 55)
+    love.graphics.print("Уламки: "..Game.shards,w-135,75)
+    local equipped={}
+    for _,item in ipairs(require("weapons")) do
+        local rank=Player.weaponRanks[item.id]
+        if rank then equipped[#equipped+1]=item.name.." "..rank end
+    end
+    love.graphics.print(table.concat(equipped," | "),15,95)
 
     if #ctx.enemies.list == 0 and Game.state == "playing" then
         love.graphics.printf("Наступна хвиля через " .. string.format("%.1f", ctx.config.arena.waveDelay - Game.waveTimer) .. " с...", 0, 90, w, "center")
+    end
+
+    if Game.state=="reward" then
+        love.graphics.setColor(0.03,0.04,0.11,0.97)
+        love.graphics.rectangle("fill",0,0,w,h)
+        love.graphics.setColor(0.75,0.85,1)
+        love.graphics.printf("ХВИЛЯ "..Game.wave.." ЗАВЕРШЕНА",0,115,w,"center")
+        love.graphics.printf("ОБЕРІТЬ ОДИН ДАР • УЛАМКИ: "..Game.shards,0,145,w,"center")
+        local colors={weapon={0.32,0.8,1},relic={0.8,0.55,1},support={0.45,0.95,0.65}}
+        local types={weapon="ЗБРОЯ",relic="РЕЛІКТ",support="РЕСУРС"}
+        for i,offer in ipairs(Game.rewardOffers) do
+            local x=110+(i-1)*200
+            local item=offer.item
+            love.graphics.setColor(0.12,0.15,0.25)
+            love.graphics.rectangle("fill",x,185,180,220,8,8)
+            love.graphics.setColor(colors[offer.kind])
+            love.graphics.rectangle("line",x,185,180,220,8,8)
+            love.graphics.printf(types[offer.kind],x+8,205,164,"center")
+            love.graphics.printf("["..i.."] "..item.name,x+8,245,164,"center")
+            local ranks=offer.kind=="weapon" and Player.weaponRanks or offer.kind=="relic" and Player.relicRanks
+            if ranks then
+                love.graphics.printf("Ранг "..((ranks[item.id] or 0)+1).."/"..item.maxRank,x+8,275,164,"center")
+            end
+            love.graphics.setColor(0.9,0.92,1)
+            love.graphics.printf(item.desc,x+12,310,156,"center")
+        end
+        love.graphics.setColor((Game.rerolled or Game.shards<10) and {0.2,0.2,0.25} or {0.22,0.31,0.48})
+        love.graphics.rectangle("fill",110,435,280,50,8,8)
+        love.graphics.setColor(0.22,0.31,0.48)
+        love.graphics.rectangle("fill",410,435,280,50,8,8)
+        love.graphics.setColor(1,1,1)
+        love.graphics.printf(Game.rerolled and "РЕРОЛ ВИКОРИСТАНО" or "РЕРОЛ [Q] — 10",110,452,280,"center")
+        love.graphics.printf("ПРОПУСТИТИ [ENTER]",410,452,280,"center")
     end
 
     -- Екран Level Up

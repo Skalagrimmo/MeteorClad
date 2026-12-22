@@ -66,7 +66,7 @@ local function loadInterfaceFont()
 end
 
 function love.load()
-    love.window.setTitle("MeteorClad - Hack'n'Slash RPG (v0.7-dev)")
+    love.window.setTitle("MeteorClad - Hack'n'Slash RPG (v0.8-dev)")
     Input.mobile = love.system.getOS() == "Android" or love.system.getOS() == "iOS"
     View.width, View.height = Config.arena.width, Config.arena.height
     if Input.mobile then
@@ -153,7 +153,7 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
         return
     end
     if Benchmark.open then return end
-    if Game.state == "levelup" then
+    if Game.state == "levelup" or Game.state == "reward" then
         Game:mousepressed(x,y,1)
     elseif Game.state == "gameover" then
         if restartHit(x,y) then Game:reset() end
