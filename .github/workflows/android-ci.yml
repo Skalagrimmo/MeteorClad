@@ -36,6 +36,7 @@ jobs:
           lua5.1 tests/combat_fx_smoke.lua
           lua5.1 tests/astral_ui_smoke.lua
           lua5.1 tests/audio_smoke.lua
+          lua5.1 tests/balance_smoke.lua
 
       - name: Generate original audio assets
         run: /usr/bin/python3 tools/synth_audio.py --out audio
@@ -117,6 +118,7 @@ jobs:
           grep -qx 'assets/combat_fx.lua' apk-files.txt
           grep -qx 'assets/astral_ui.lua' apk-files.txt
           grep -qx 'assets/audio.lua' apk-files.txt
+          grep -qx 'assets/balance_log.lua' apk-files.txt
           for f in ambient.ogg battle.ogg ascend.ogg edge.wav pickup.wav gameover.wav; do grep -qx "assets/audio/$f" apk-files.txt; done
           grep -q '^lib/armeabi-v7a/.*\.so$' apk-files.txt
           grep -q '^lib/arm64-v8a/.*\.so$' apk-files.txt

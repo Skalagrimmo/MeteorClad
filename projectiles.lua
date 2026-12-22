@@ -1,6 +1,7 @@
 -- projectiles.lua
 local CombatFX=require("combat_fx")
 local Audio=require("audio")
+local Balance=require("balance_log")
 local Projectiles = {
     list = {}
 }
@@ -30,6 +31,7 @@ function Projectiles:spawn(x, y, angle, speed, damage, owner, splash, style)
     })
     local cue=owner~="player" and "enemy" or style=="orbit_needler" and "needler" or style=="nebula_bloom" and "bloom" or style=="false_eye" and "eye"
     if cue then Audio:emit(ctx,cue) end
+    if owner=="player" then Balance:use(ctx,style) end
 end
 
 function Projectiles:tryDeflect(px, py, range, attackAngle, attackArc, damageMult)
@@ -46,6 +48,7 @@ function Projectiles:tryDeflect(px, py, range, attackAngle, attackArc, damageMul
                     p.speed = p.speed * 1.65
                     p.radius = 8
                     p.reflected = true -- render style only
+                    Balance:use(ctx,"reflection")
                     CombatFX:emit(ctx,"reflect",p.x,p.y,22)
                     Audio:emit(ctx,"reflect")
 
@@ -73,18 +76,20 @@ function Projectiles:update(dt)
 
         if p.owner == "enemy" then
             if Utils.dist(p.x, p.y, Player.x, Player.y) <= p.radius + Player.radius then
-                if Player:takeDamage(p.damage) then
+                if Player:takeDamage(p.damage,"projectile:shooter") then
                     hit = true
                 end
             end
         elseif p.owner == "player" then
             for _, e in ipairs(Enemies.list) do
                 if e.hp > 0 and Utils.dist(p.x, p.y, e.x, e.y) <= p.radius + e.radius then
+                    local source=p.reflected and "reflection" or p.style
                     if p.splash==0 then
+                        Balance:damage(ctx,source,e.hp,p.damage)
                         e.hp=e.hp-p.damage
                         e.hitFlash=0.12
                     else
-                        Enemies:damageArea(p.x,p.y,p.splash or 45,p.damage)
+                        Enemies:damageArea(p.x,p.y,p.splash or 45,p.damage,source)
                     end
                     hit = true
                     break

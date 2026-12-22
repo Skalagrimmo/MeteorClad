@@ -21,6 +21,7 @@ jobs:
           lua5.1 tests/combat_fx_smoke.lua
           lua5.1 tests/astral_ui_smoke.lua
           lua5.1 tests/audio_smoke.lua
+          lua5.1 tests/balance_smoke.lua
       - name: Generate original audio assets
         run: /usr/bin/python3 tools/synth_audio.py --out audio
       - name: Build LOVE package

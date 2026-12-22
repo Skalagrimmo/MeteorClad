@@ -4,6 +4,7 @@ local Input=require("input")
 local Shop=require("shop")
 local Weapons=require("weapons")
 local S=require("astral_ui")
+local Balance=require("balance_log")
 local C=S.c
 local ctx
 local types={weapon="ЗБРОЯ",relic="РЕЛІКТ",support="РЕСУРС"}
@@ -204,6 +205,7 @@ local function gameover(p,g)
     S.text("Рівень "..p.level.."  ·  Хвиля "..g.wave.."  ·  Очки "..g.score,220,255,360,32,15,C.text)
     S.button(shortcut("ГРАТИ ЗНОВУ","R"),290,305,220,60,C.cyan,true,true)
     S.button(shortcut("ГОЛОВНЕ МЕНЮ","M"),290,380,220,60,C.violet,true,false)
+    S.button(Balance:label(),290,450,220,42,C.gold,Balance:hasReport(),false)
 end
 function UI:draw()
     if ctx.benchmark and ctx.benchmark.open then return self:drawLegacy() end

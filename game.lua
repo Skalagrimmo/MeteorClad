@@ -13,12 +13,14 @@ local Reward = require("reward_pool")
 local Shop = require("shop")
 local CombatFX = require("combat_fx")
 local Audio=require("audio")
+local Balance=require("balance_log")
 
 function Game:bind(gameCtx)
     ctx = gameCtx
 end
 
-function Game:reset()
+function Game:reset(warmup)
+    Balance:beforeReset(ctx,ctx.player,self)
     CombatFX:clear()
     self.state = "playing"
     self.wave = 1
@@ -37,6 +39,7 @@ function Game:reset()
     ctx.projectiles:clear()
     ctx.loot:clear()
     ctx.enemies:spawnWave(self.wave)
+    if not warmup then Balance:begin(ctx,ctx.player,self) end
 end
 
 function Game:triggerLevelUp()
@@ -82,6 +85,7 @@ function Game:selectUpgrade(index)
     local choice = self.choices[index]
     if choice then
         local Player = ctx.player
+        local oldHp,oldShards=Player.hp,self.shards or 0
         choice.apply(Player)
         Audio:emit(ctx,"select")
 
@@ -89,6 +93,7 @@ function Game:selectUpgrade(index)
             and Player.masteryRanks
             or Player.upgradeRanks
         rankTable[choice.id] = (rankTable[choice.id] or 0) + 1
+        Balance:action(ctx,"upgrade",choice.id,oldHp,oldShards,Player,self,rankTable[choice.id])
 
         if Player.xp >= Player.xpToNext then
             self:triggerLevelUp()
@@ -102,6 +107,7 @@ end
 function Game:openReward()
     CombatFX:clear()
     self.shards=self.shards+5+self.wave
+    Balance:rewardOpen(ctx,ctx.player,self,5+self.wave)
     self.rewardOffers=Reward.roll(ctx.player)
     self.rerolled=false
     self.state="reward"
@@ -111,7 +117,9 @@ end
 
 function Game:rerollReward()
     if self.state~="reward" or self.rerolled or self.shards<10 then Audio:emit(ctx,"reject"); return false end
+    local oldHp,oldShards=ctx.player.hp,self.shards
     self.shards=self.shards-10
+    Balance:action(ctx,"reroll","reward",oldHp,oldShards,ctx.player,self)
     self.rerolled=true
     self.rewardOffers=Reward.roll(ctx.player)
     Audio:emit(ctx,"select")
@@ -120,7 +128,12 @@ end
 
 function Game:selectReward(index)
     if self.state~="reward" then return false end
-    if index~=0 and not Reward.apply(self.rewardOffers[index],ctx.player,self) then return false end
+    local offer=self.rewardOffers[index]
+    local oldHp,oldShards=ctx.player.hp,self.shards
+    if index~=0 and not Reward.apply(offer,ctx.player,self) then return false end
+    local id=offer and offer.item.id or "skip"
+    local ranks=offer and (offer.kind=="weapon" and ctx.player.weaponRanks or offer.kind=="relic" and ctx.player.relicRanks)
+    Balance:action(ctx,"reward",id,oldHp,oldShards,ctx.player,self,ranks and ranks[id])
     self.rewardOffers={}
     self.shopOffers=Shop.roll(ctx.player,self.wave)
     self.shopRolls=0
@@ -130,31 +143,46 @@ function Game:selectReward(index)
 end
 
 function Game:buyShop(index)
+    local o=self.shopOffers and self.shopOffers[index]
+    local oldHp,oldShards=ctx.player.hp,self.shards
     local ok=Shop.buy(self,ctx.player,index)
+    if ok and o then
+        local ranks=o.kind=="weapon" and ctx.player.weaponRanks or o.kind=="relic" and ctx.player.relicRanks
+        Balance:action(ctx,"shop",o.item.id,oldHp,oldShards,ctx.player,self,ranks and ranks[o.item.id])
+    end
     Audio:emit(ctx,ok and "buy" or "reject")
     return ok
 end
 
 function Game:rerollShop()
+    local oldHp,oldShards=ctx.player.hp,self.shards
     local ok=Shop.reroll(self,ctx.player)
+    if ok then Balance:action(ctx,"reroll","shop",oldHp,oldShards,ctx.player,self) end
     Audio:emit(ctx,ok and "select" or "reject")
     return ok
 end
 
 function Game:leaveShop()
     if self.state~="shop" then return false end
+    Balance:seal(ctx,ctx.player,self,"complete")
+    if Balance.running and Balance.context==ctx then Balance:save(ctx.player,self) end
     self.shopOffers={}
     CombatFX:clear()
     self.wave=self.wave+1
     self.waveTimer=0
     self.state="playing"
     ctx.enemies:spawnWave(self.wave)
+    Balance:beginWave(ctx,ctx.player,self)
     Audio:emit(ctx,"select")
     return true
 end
 
 function Game:update(dt)
-    if self.state ~= "playing" then return end
+    if self.state ~= "playing" then
+        if self.state=="gameover" then Balance:finish(ctx,ctx.player,self,"death") end
+        return
+    end
+    Balance:tick(ctx,dt,#ctx.enemies.list>0)
 
     local profiler = ctx.benchmark
     local profiling = profiler and profiler:isCollectingProfile()
@@ -165,7 +193,10 @@ function Game:update(dt)
     if profiling then
         profiler:recordProfile("player_update", love.timer.getTime() - startedAt)
     end
-    if self.state ~= "playing" then return end
+    if self.state ~= "playing" then
+        if self.state=="gameover" then Balance:finish(ctx,ctx.player,self,"death") end
+        return
+    end
 
     if profiling then startedAt = love.timer.getTime() end
     ctx.enemies:update(dt)
@@ -174,7 +205,10 @@ function Game:update(dt)
     end
     -- Enemy contact damage can end the run. Do not continue into projectile
     -- or loot updates after Game Over.
-    if self.state ~= "playing" then return end
+    if self.state ~= "playing" then
+        if self.state=="gameover" then Balance:finish(ctx,ctx.player,self,"death") end
+        return
+    end
 
     if profiling then startedAt = love.timer.getTime() end
     ctx.projectiles:update(dt)
@@ -184,7 +218,10 @@ function Game:update(dt)
     -- A projectile can deal the lethal hit. In particular, do not let an XP
     -- pickup later in this same frame replace the "gameover" state with
     -- "levelup".
-    if self.state ~= "playing" then return end
+    if self.state ~= "playing" then
+        if self.state=="gameover" then Balance:finish(ctx,ctx.player,self,"death") end
+        return
+    end
 
     if profiling then startedAt = love.timer.getTime() end
     ctx.loot:update(dt)
@@ -192,9 +229,13 @@ function Game:update(dt)
         profiler:recordProfile("loot_update", love.timer.getTime() - startedAt)
     end
     -- Loot collection can trigger a level-up screen and pause the run.
-    if self.state ~= "playing" then return end
+    if self.state ~= "playing" then
+        if self.state=="gameover" then Balance:finish(ctx,ctx.player,self,"death") end
+        return
+    end
 
     if #ctx.enemies.list == 0 then
+        Balance:cleared(ctx,ctx.player,self)
         self.waveTimer = self.waveTimer + dt
         if self.waveTimer >= ctx.config.arena.waveDelay then
             if ctx.benchmark and ctx.benchmark.open then

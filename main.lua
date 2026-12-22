@@ -20,6 +20,7 @@ local CombatFX = require("combat_fx")
 local Menu = require("menu")
 local Skin = require("astral_ui")
 local Audio = require("audio")
+local Balance=require("balance_log")
 local Version = require("version")
 local paused = false
 local function setPaused(value)
@@ -39,7 +40,12 @@ local ctx = {
     game = Game,
     ui = UI,
     benchmark = Benchmark,
-    vectorLab = VectorLab
+    vectorLab = VectorLab,
+    balanceEnabled = true,
+    balanceMeta = function()
+        return "graphics="..(Visual.detail and "standard" or "low")..
+            " music="..math.floor(Audio.musicVolume*100+0.5).." sfx="..math.floor(Audio.sfxVolume*100+0.5)
+    end
 }
 
 Loot:bind(ctx)
@@ -88,13 +94,15 @@ function love.load()
     CombatFX:load()
     Audio:load()
     Menu:load()
-    Game:reset()
+    Balance:load()
+    Game:reset(true)
     Game.state="menu"
 end
 
 local function menuAction(action)
     if action=="start" then Game:reset()
     elseif action=="settings" or action=="menu" then Game.state=action
+    elseif action=="copy_balance" then Balance:copy(Player,Game)
     elseif action=="toggle" then Visual:toggle()
     elseif action=="music_down" then Audio:adjust("music",-0.1)
     elseif action=="music_up" then Audio:adjust("music",0.1)
@@ -106,6 +114,10 @@ local function menuAction(action)
     elseif action=="quit" then love.event.quit() end
     if action and action~="benchmark" and action~="quit" then Audio:emit(ctx,"select") end
     Input:reset()
+end
+
+function love.quit()
+    if Balance.running then Balance:finish(ctx,Player,Game,"abandoned") end
 end
 
 function love.resize(w,h)
@@ -143,7 +155,8 @@ function love.keypressed(key)
         elseif key=="escape" and Game.state=="settings" then menuAction("menu") end
         return
     end
-    if paused and key=="m" then setPaused(false); Game.state="menu"; return end
+    if paused and key=="m" then Balance:finish(ctx,Player,Game,"abandoned"); setPaused(false); Game.state="menu"; return end
+    if (paused or Game.state=="gameover") and key=="c" and not Benchmark.open then Balance:copy(Player,Game); return end
     if Game.state=="gameover" and key=="m" and not Benchmark.open then Game.state="menu"; return end
     if key == "escape" and not Benchmark.open and not VectorLab.radialOpen and not VectorLab.active and Game.state == "playing" then
         setPaused(not paused)
@@ -175,12 +188,14 @@ function love.mousepressed(x, y, button, istouch)
     x,y = View:toWorld(x,y)
     if not View:contains(x,y) then return end
     if paused then
-        if button==1 and restartHit(x,y) then setPaused(false)
-        elseif button==1 and x>=290 and x<=510 and y>=380 and y<=440 then setPaused(false); Game.state="menu" end
+        if button==1 and x>=290 and x<=510 and y>=450 and y<=492 then Balance:copy(Player,Game)
+        elseif button==1 and restartHit(x,y) then setPaused(false)
+        elseif button==1 and x>=290 and x<=510 and y>=380 and y<=440 then Balance:finish(ctx,Player,Game,"abandoned"); setPaused(false); Game.state="menu" end
     elseif Game.state=="menu" or Game.state=="settings" then
         if button==1 then menuAction(Menu:action(Game.state,x,y)) end
     elseif Game.state=="gameover" then
-        if button==1 and restartHit(x,y) then Game:reset()
+        if button==1 and x>=290 and x<=510 and y>=450 and y<=492 then Balance:copy(Player,Game)
+        elseif button==1 and restartHit(x,y) then Game:reset()
         elseif button==1 and x>=290 and x<=510 and y>=380 and y<=440 then Game.state="menu" end
     else Game:mousepressed(x,y,button) end
 end
@@ -190,8 +205,9 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
     x,y = View:toWorld(x,y)
     if not View:contains(x,y) then return end
     if paused then
-        if restartHit(x,y) then setPaused(false)
-        elseif x>=290 and x<=510 and y>=380 and y<=440 then setPaused(false); Game.state="menu" end
+        if x>=290 and x<=510 and y>=450 and y<=492 then Balance:copy(Player,Game)
+        elseif restartHit(x,y) then setPaused(false)
+        elseif x>=290 and x<=510 and y>=380 and y<=440 then Balance:finish(ctx,Player,Game,"abandoned"); setPaused(false); Game.state="menu" end
         return
     end
     if (Benchmark.open or Game.state == "playing") and Benchmark:touchpressed(x,y) then
@@ -205,7 +221,8 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
     elseif Game.state == "levelup" or Game.state == "reward" or Game.state=="shop" then
         Game:mousepressed(x,y,1)
     elseif Game.state == "gameover" then
-        if restartHit(x,y) then Game:reset()
+        if x>=290 and x<=510 and y>=450 and y<=492 then Balance:copy(Player,Game)
+        elseif restartHit(x,y) then Game:reset()
         elseif x>=290 and x<=510 and y>=380 and y<=440 then Game.state="menu" end
     elseif Game.state == "playing" then
         if Input:pressed(id,x,y,Player) == "pause" then setPaused(true) end
@@ -281,11 +298,12 @@ function love.draw()
     if paused then
         love.graphics.push("all")
         Skin.overlay()
-        Skin.panel(205,160,390,320,Skin.c.violet)
+        Skin.panel(205,160,390,350,Skin.c.violet)
         Skin.seal(400,207,28,Skin.c.cyan)
         Skin.text("ПАУЗА",220,242,360,44,26,Skin.c.text)
         Skin.button(Input.mobile and "ПРОДОВЖИТИ" or "ESC — ПРОДОВЖИТИ",290,305,220,60,Skin.c.cyan,true,true)
         Skin.button(Input.mobile and "ГОЛОВНЕ МЕНЮ" or "ГОЛОВНЕ МЕНЮ [M]",290,380,220,60,Skin.c.violet,true,false)
+        Skin.button(Balance:label(),290,450,220,42,Skin.c.gold,Balance:hasReport(),false)
         love.graphics.pop()
     end
     View:endDraw()

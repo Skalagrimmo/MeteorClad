@@ -7,6 +7,7 @@ local Arsenal = require("arsenal")
 local Visual = require("visual")
 local CombatFX = require("combat_fx")
 local Audio=require("audio")
+local Balance=require("balance_log")
 
 function Player:bind(gameCtx)
     ctx = gameCtx
@@ -77,9 +78,11 @@ function Player:scaleCooldown(fieldCooldown, fieldTimer, factor)
     end
 end
 
-function Player:takeDamage(amount)
+function Player:takeDamage(amount,source)
     if self.isDashing or self.invulnTimer > 0 then return false end
+    local oldHp=self.hp
     self.hp = self.hp - amount
+    Balance:incoming(ctx,source,math.min(oldHp,amount),self.hp<=0)
     self.invulnTimer = 0.6
     CombatFX:emit(ctx,"hurt",self.x,self.y,self.radius+8)
     Audio:emit(ctx,"hurt")
@@ -112,7 +115,8 @@ function Player:attack(targetX, targetY)
     self.attackAngle = math.atan2(targetY - self.y, targetX - self.x)
     Audio:emit(ctx,"edge")
 
-    ctx.enemies:checkMeleeHit(self.x, self.y, self.attackRange, self.attackAngle, self.attackArc, self.damage, 32)
+    Balance:use(ctx,"meteor_edge")
+    ctx.enemies:checkMeleeHit(self.x, self.y, self.attackRange, self.attackAngle, self.attackArc, self.damage, 32,"meteor_edge")
     ctx.projectiles:tryDeflect(self.x, self.y, self.attackRange + 15, self.attackAngle, self.attackArc, self.deflectMult)
 end
 
@@ -124,7 +128,8 @@ function Player:whirlwind()
     Audio:emit(ctx,"halo")
 
     local dmg = math.floor(self.damage * self.whirlwindDamageMult)
-    ctx.enemies:checkMeleeHit(self.x, self.y, self.whirlwindRange, 0, math.pi, dmg, 60)
+    Balance:use(ctx,"halo_burst")
+    ctx.enemies:checkMeleeHit(self.x, self.y, self.whirlwindRange, 0, math.pi, dmg, 60,"halo_burst")
     ctx.projectiles:tryDeflect(self.x, self.y, self.whirlwindRange + 15, 0, math.pi, self.deflectMult)
 end
 

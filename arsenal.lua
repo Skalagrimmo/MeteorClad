@@ -1,5 +1,6 @@
 local Weapons=require("weapons")
 local Audio=require("audio")
+local Balance=require("balance_log")
 local Arsenal={}
 local function target(p,enemies,range)
     local best,dist=nil,range*range
@@ -32,11 +33,13 @@ function Arsenal.update(p,ctx,dt)
                 if e then
                     local damage=math.floor(w.damage*(1+0.35*(rank-1)))
                     if w.gravity then
+                        Balance:use(ctx,w.id)
                         local cx,cy=e.x,e.y
                         for _,other in ipairs(ctx.enemies.list) do
                             local dx,dy=cx-other.x,cy-other.y
                             local d=math.sqrt(dx*dx+dy*dy)
                             if other.hp>0 and d<=85+other.radius then
+                                Balance:damage(ctx,w.id,other.hp,damage)
                                 other.hp=other.hp-damage
                                 other.hitFlash=0.12
                                 if d>0 then

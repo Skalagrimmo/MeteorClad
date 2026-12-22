@@ -3,6 +3,7 @@ local CircleBatch = require("circle_batch")
 local Visual = require("visual")
 local CombatFX = require("combat_fx")
 local Audio=require("audio")
+local Balance=require("balance_log")
 
 local Enemies = {
     list = {}
@@ -67,12 +68,13 @@ function Enemies:spawnWave(waveNum)
     end
 end
 
-function Enemies:checkMeleeHit(px, py, range, attackAngle, attackArc, damage, baseKnockback)
+function Enemies:checkMeleeHit(px, py, range, attackAngle, attackArc, damage, baseKnockback,source)
     local Utils = ctx.utils
     for _, e in ipairs(self.list) do
         if e.hp > 0 and Utils.dist(px, py, e.x, e.y) <= range + e.radius then
             local angleToEnemy = math.atan2(e.y - py, e.x - px)
             if attackArc >= math.pi or math.abs(Utils.normalizeAngle(angleToEnemy - attackAngle)) <= attackArc then
+                Balance:damage(ctx,source,e.hp,damage)
                 e.hp = e.hp - damage
                 e.hitFlash = 0.1
                 local pushAngle = (attackArc >= math.pi) and angleToEnemy or attackAngle
@@ -84,10 +86,11 @@ function Enemies:checkMeleeHit(px, py, range, attackAngle, attackArc, damage, ba
     end
 end
 
-function Enemies:damageArea(cx, cy, radius, damage)
+function Enemies:damageArea(cx, cy, radius, damage,source)
     local Utils = ctx.utils
     for _, e in ipairs(self.list) do
         if e.hp > 0 and Utils.dist(cx, cy, e.x, e.y) <= radius + e.radius then
+            Balance:damage(ctx,source,e.hp,damage)
             e.hp = e.hp - damage
             e.hitFlash = 0.12
         end
@@ -100,12 +103,16 @@ function Enemies:kill(index)
 
     local Player = ctx.player
     ctx.game.score = ctx.game.score + e.xp
+    local shards=0
     if not (ctx.benchmark and ctx.benchmark.open) then
-        ctx.game.shards=ctx.game.shards+math.max(1,math.floor(e.xp/10))
+        shards=math.max(1,math.floor(e.xp/10))
+        ctx.game.shards=ctx.game.shards+shards
     end
+    local beforeHp=Player.hp
     if Player.lifesteal > 0 then
         Player.hp = math.min(Player.maxHp, Player.hp + Player.lifesteal)
     end
+    Balance:kill(ctx,e.type,shards,Player.hp-beforeHp)
     ctx.loot:spawnXP(e.x, e.y, e.xp)
     CombatFX:emit(ctx,"death",e.x,e.y,e.radius+8)
     Audio:emit(ctx,"death")
@@ -204,7 +211,7 @@ function Enemies:update(dt)
 
             local contactDistance = Player.radius + e.radius
             if contactDistance >= 0 and distanceSquared <= contactDistance * contactDistance then
-                Player:takeDamage(e.damage)
+                Player:takeDamage(e.damage,"contact:"..tostring(e.type or "unknown"))
             end
 
             if e.hp <= 0 then
