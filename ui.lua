@@ -1,5 +1,6 @@
 -- ui.lua
 local UI = {}
+local Input = require("input")
 
 local ctx
 
@@ -48,7 +49,7 @@ function UI:draw()
     love.graphics.setColor(0.2, 0.95, 0.95)
     love.graphics.rectangle("fill", 15, 72, 95 * whirlReady, 8)
     love.graphics.setColor(1, 1, 1)
-    love.graphics.print("Вихор (ПКМ)", 115, 69)
+    love.graphics.print(Input.mobile and "Вихор" or "Вихор (ПКМ)", 115, 69)
 
     -- HUD: Статистика
     love.graphics.print("Хвиля: " .. Game.wave, w - 100, 15)
@@ -102,7 +103,14 @@ function UI:draw()
         love.graphics.printf("ВИ ЗАГИНУЛИ", 0, 240, w, "center")
         love.graphics.setColor(1, 1, 1)
         love.graphics.printf("Рівень: " .. Player.level .. " | Хвиля: " .. Game.wave .. " | Очки: " .. Game.score, 0, 270, w, "center")
-        love.graphics.printf("Натисніть [R] щоб почати знову", 0, 310, w, "center")
+        if Input.mobile then
+            love.graphics.setColor(0.15,0.3,0.45)
+            love.graphics.rectangle("fill",290,305,220,60,8,8)
+            love.graphics.setColor(1,1,1)
+            love.graphics.printf("ГРАТИ ЗНОВУ",290,328,220,"center")
+        else
+            love.graphics.printf("Натисніть [R] щоб почати знову", 0, 310, w, "center")
+        end
     end
 end
 

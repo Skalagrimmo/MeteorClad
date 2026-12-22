@@ -13,6 +13,13 @@ local UI = require("ui")
 local Benchmark = require("benchmark")
 local VectorLab = require("vector_lab")
 local CircleBatch = require("circle_batch")
+local View = require("viewport")
+local Input = require("input")
+local paused = false
+local function setPaused(value)
+    paused = value
+    Input:reset()
+end
 
 local ctx = {
     config = Config,
@@ -60,11 +67,32 @@ end
 
 function love.load()
     love.window.setTitle("MeteorClad - Hack'n'Slash RPG (Modular v0.6)")
-    love.window.setMode(Config.arena.width, Config.arena.height)
+    Input.mobile = love.system.getOS() == "Android" or love.system.getOS() == "iOS"
+    View.width, View.height = Config.arena.width, Config.arena.height
+    if Input.mobile then
+        love.window.setMode(0, 0, {fullscreen=true, fullscreentype="desktop", vsync=1})
+    else
+        love.window.setMode(Config.arena.width, Config.arena.height, {resizable=true, minwidth=400, minheight=300, vsync=1})
+    end
+    View:resize(love.graphics.getDimensions())
     CircleBatch:init()
     loadInterfaceFont()
     math.randomseed(os.time())
     Game:reset()
+end
+
+function love.resize(w,h)
+    View:resize(w,h)
+    Input:reset()
+end
+
+function love.focus(focused)
+    if not focused then
+        Input:reset()
+        if Input.mobile and not Benchmark.open and Game.state == "playing" then
+            setPaused(true)
+        end
+    end
 end
 
 function love.update(dt)
@@ -73,12 +101,18 @@ function love.update(dt)
     elseif VectorLab.radialOpen then
         -- The controlled radial test is stationary; pause the game simulation.
         return
-    else
+    elseif not paused then
         Game:update(dt)
+        if Game.state ~= "playing" then Input:reset() end
     end
 end
 
 function love.keypressed(key)
+    if key == "escape" and not Benchmark.open and not VectorLab.radialOpen and not VectorLab.active and Game.state == "playing" then
+        setPaused(not paused)
+        return
+    end
+    if paused then return end
     -- F6 always closes VectorLab modes before opening the benchmark panel.
     if key == "f6" then
         if VectorLab.radialOpen then
@@ -94,21 +128,48 @@ function love.keypressed(key)
     Game:keypressed(key)
 end
 
+local function restartHit(x,y)
+    return x >= 290 and x <= 510 and y >= 305 and y <= 365
+end
+
 function love.mousepressed(x, y, button, istouch)
-    if Benchmark.open or VectorLab.radialOpen then return end
-    if istouch and Benchmark:isMobileLauncherHit(x, y) then return end
-    Game:mousepressed(x, y, button)
+    if istouch or Benchmark.open or VectorLab.radialOpen or paused then return end
+    x,y = View:toWorld(x,y)
+    if View:contains(x,y) then Game:mousepressed(x,y,button) end
 end
 
 function love.touchpressed(id, x, y, dx, dy, pressure)
     if VectorLab.radialOpen then return end
-    if Benchmark:touchpressed(x, y) then
-        -- The Android TEST launcher can open F6 without a keyboard event.
-        if Benchmark.open and VectorLab.active then
-            VectorLab:setActive(false)
-        end
+    x,y = View:toWorld(x,y)
+    if not View:contains(x,y) then return end
+    if paused then
+        if restartHit(x,y) then setPaused(false) end
         return
     end
+    if Benchmark:touchpressed(x,y) then
+        Input:reset()
+        if Benchmark.open and VectorLab.active then VectorLab:setActive(false) end
+        return
+    end
+    if Benchmark.open then return end
+    if Game.state == "levelup" then
+        Game:mousepressed(x,y,1)
+    elseif Game.state == "gameover" then
+        if restartHit(x,y) then Game:reset() end
+    elseif Game.state == "playing" then
+        if Input:pressed(id,x,y,Player) == "pause" then setPaused(true) end
+    end
+end
+
+function love.touchmoved(id,x,y)
+    if Benchmark.open or paused or Game.state ~= "playing" then return end
+    x,y=View:toWorld(x,y)
+    Input:moved(id,x,y)
+end
+
+function love.touchreleased(id,x,y)
+    x,y=View:toWorld(x,y)
+    Input:released(id,x,y,Player,Enemies,not Benchmark.open and not paused and Game.state=="playing")
 end
 
 local function drawProfiled(sectionName, system, profiling)
@@ -122,8 +183,10 @@ local function drawProfiled(sectionName, system, profiling)
 end
 
 function love.draw()
+    View:beginDraw()
     if VectorLab.radialOpen then
         VectorLab:draw()
+        View:endDraw()
         return
     end
 
@@ -142,7 +205,11 @@ function love.draw()
         Benchmark:recordProfile("draw_total_cpu", love.timer.getTime() - startedAt)
     end
 
-    if Benchmark:isAndroid() and not Benchmark.open then
+    if Input.mobile and not Benchmark.open and Game.state == "playing" and not paused then
+        Input:draw(Player)
+    end
+
+    if Benchmark:isAndroid() and not Benchmark.open and not paused and Game.state == "playing" then
         love.graphics.push("all")
         love.graphics.setColor(0.12, 0.19, 0.29, 0.9)
         love.graphics.rectangle("fill", Config.arena.width - 112, Config.arena.height - 54, 100, 44, 7, 7)
@@ -152,4 +219,15 @@ function love.draw()
         love.graphics.printf("TEST", Config.arena.width - 108, Config.arena.height - 40, 92, "center")
         love.graphics.pop()
     end
+    if paused then
+        love.graphics.setColor(0,0,0,0.8)
+        love.graphics.rectangle("fill",0,0,View.width,View.height)
+        love.graphics.setColor(1,1,1)
+        love.graphics.printf("ПАУЗА",0,255,View.width,"center")
+        love.graphics.setColor(0.15,0.3,0.45)
+        love.graphics.rectangle("fill",290,305,220,60,8,8)
+        love.graphics.setColor(1,1,1)
+        love.graphics.printf(Input.mobile and "ПРОДОВЖИТИ" or "ESC — ПРОДОВЖИТИ",290,328,220,"center")
+    end
+    View:endDraw()
 end

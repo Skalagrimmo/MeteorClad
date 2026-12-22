@@ -2,6 +2,7 @@
 local Player = {}
 
 local ctx
+local Input = require("input")
 
 function Player:bind(gameCtx)
     ctx = gameCtx
@@ -55,6 +56,8 @@ function Player:init()
     self.dashCooldown = 1.0
     self.dashCooldownTimer = 0
     self.dashDirX, self.dashDirY = 0, 0
+    Input:reset()
+    Input.faceX, Input.faceY = 1, 0
 end
 
 function Player:scaleCooldown(fieldCooldown, fieldTimer, factor)
@@ -79,20 +82,10 @@ end
 
 function Player:dash()
     if self.isDashing or self.dashCooldownTimer > 0 then return end
-    local dx, dy = 0, 0
-    if love.keyboard.isDown("w", "up") then dy = dy - 1 end
-    if love.keyboard.isDown("s", "down") then dy = dy + 1 end
-    if love.keyboard.isDown("a", "left") then dx = dx - 1 end
-    if love.keyboard.isDown("d", "right") then dx = dx + 1 end
-
-    if dx == 0 and dy == 0 then
-        local mx, my = love.mouse.getPosition()
-        local angle = math.atan2(my - self.y, mx - self.x)
-        dx, dy = math.cos(angle), math.sin(angle)
-    else
-        local len = math.sqrt(dx * dx + dy * dy)
-        dx, dy = dx / len, dy / len
-    end
+    local dx, dy = Input:dashDirection(self.x, self.y)
+    local len = math.sqrt(dx*dx + dy*dy)
+    if len == 0 then return end
+    dx, dy = dx/len, dy/len
 
     self.isDashing = true
     self.dashTimer = self.dashDuration
@@ -147,17 +140,10 @@ function Player:update(dt)
         self.y = self.y + self.dashDirY * self.dashSpeed * dt
         if self.dashTimer <= 0 then self.isDashing = false end
     else
-        local dx, dy = 0, 0
-        if love.keyboard.isDown("w", "up") then dy = dy - 1 end
-        if love.keyboard.isDown("s", "down") then dy = dy + 1 end
-        if love.keyboard.isDown("a", "left") then dx = dx - 1 end
-        if love.keyboard.isDown("d", "right") then dx = dx + 1 end
-
-        if dx ~= 0 or dy ~= 0 then
-            local len = math.sqrt(dx * dx + dy * dy)
-            self.x = self.x + (dx / len) * self.speed * dt
-            self.y = self.y + (dy / len) * self.speed * dt
-        end
+        local dx, dy = Input:getMove()
+        self.x = self.x + dx * self.speed * dt
+        self.y = self.y + dy * self.speed * dt
+        Input:rememberDirection(dx, dy)
     end
 
     self.x = Utils.clamp(self.x, self.radius, arena.width - self.radius)
