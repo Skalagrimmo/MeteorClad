@@ -1,69 +1,102 @@
--- Cached static scenery, bounded decorative work, no shaders.
-local V={detail=true,canvas=nil}
+-- V1.1A: original cached raster atlas + Cathedral Flesh Nexus.
+local Art=require("astral_art")
+local V={detail=true,canvas=nil,atlas=nil,quads={}}
+local function bake(w,h,paint)
+    local g=love.graphics
+    local ok,c=pcall(g.newCanvas,w,h)
+    if not ok or not c then return nil end
+    local old=g.getCanvas()
+    g.push("all")
+    g.origin()
+    g.setCanvas(c)
+    g.setBlendMode("alpha","alphamultiply")
+    g.clear(0,0,0,0)
+    local painted,err=pcall(paint,g)
+    if old then g.setCanvas(old) else g.setCanvas() end
+    g.pop()
+    if not painted then
+        print("MeteorClad art fallback: "..tostring(err))
+        return nil
+    end
+    return c
+end
 function V:load()
     local ok,setting=pcall(love.filesystem.read,"visual-detail.txt")
-    if ok and setting=="low" then self.detail=false end
-    local okCanvas,c=pcall(love.graphics.newCanvas,800,600)
-    if not okCanvas then return end
-    self.canvas=c
-    love.graphics.push("all")
-    love.graphics.setCanvas(c)
-    love.graphics.clear(0.025,0.034,0.075,1)
-    for i=1,10 do
-        local k=11-i
-        love.graphics.setColor(0.035+0.008*i,0.04+0.005*i,0.10+0.007*i,1)
-        love.graphics.ellipse("fill",400,300,45*k,32*k)
+    self.detail=not (ok and setting=="low")
+    self.canvas=bake(800,600,Art.paintFloor)
+    self.atlas=bake(Art.width,Art.height,Art.paintAtlas)
+    self.quads={}
+    if self.atlas then
+        self.atlas:setFilter("linear","linear")
+        for name,index in pairs(Art.index) do
+            self.quads[name]=love.graphics.newQuad(index*Art.cell,0,Art.cell,Art.cell,Art.width,Art.height)
+        end
     end
-    for i=1,95 do
-        local x=(i*173+41)%800
-        local y=(i*i*37+11)%600
-        love.graphics.setColor(0.35,0.55,0.82,i%5==0 and 0.72 or 0.30)
-        love.graphics.circle("fill",x,y,i%7==0 and 1.8 or 0.8)
-    end
-    love.graphics.setColor(0.19,0.27,0.42,0.38)
-    for x=0,800,80 do love.graphics.line(x,0,x,600) end
-    for y=0,600,80 do love.graphics.line(0,y,800,y) end
-    love.graphics.setColor(0.3,0.43,0.64,0.42)
-    love.graphics.ellipse("line",400,300,300,220)
-    love.graphics.ellipse("line",400,300,215,155)
-    love.graphics.rectangle("line",7,7,786,586,12,12)
-    love.graphics.setCanvas()
-    love.graphics.pop()
 end
 function V:toggle()
     self.detail=not self.detail
     pcall(love.filesystem.write,"visual-detail.txt",self.detail and "standard" or "low")
 end
 function V:background()
-    love.graphics.setColor(1,1,1)
-    if self.canvas and self.detail then love.graphics.draw(self.canvas)
-    else love.graphics.setColor(0.035,0.045,0.085); love.graphics.rectangle("fill",0,0,800,600) end
-end
-function V:player(p)
     local g=love.graphics
-    g.push("all")
-    g.translate(p.x,p.y)
-    g.rotate(p.attackAngle or 0)
-    g.setColor(0.22,0.65,1,0.3); g.circle("fill",0,0,24)
-    g.setColor(0.52,0.8,1); g.polygon("fill",23,0,-11,-15,-6,0,-11,15)
-    g.setColor(0.08,0.13,0.24); g.polygon("fill",12,0,-7,-8,-4,0,-7,8)
-    g.setColor(0.78,0.94,1); g.circle("fill",0,0,5)
-    g.pop()
-end
-function V:enemy(e)
-    local g=love.graphics
-    local x,y,r=e.x,e.y,e.radius
-    g.setColor(e.hitFlash>0 and {1,1,1} or e.color)
-    if e.type=="tank" then
-        g.rectangle("fill",x-r*0.8,y-r*0.8,r*1.6,r*1.6,5,5)
-    elseif e.type=="rusher" then
-        g.polygon("fill",x,y-r,x+r,y,x,y+r,x-r,y)
-    elseif e.type=="shooter" then
-        g.circle("line",x,y,r,12); g.circle("fill",x,y,r*0.62,8)
+    if self.canvas and self.detail then
+        local mode,alpha=g.getBlendMode()
+        g.setBlendMode("alpha","premultiplied")
+        g.setColor(1,1,1,1)
+        g.draw(self.canvas)
+        g.setBlendMode(mode,alpha)
     else
-        g.circle("fill",x,y,r,6)
+        g.setColor(0.035,0.045,0.085)
+        g.rectangle("fill",0,0,800,600)
     end
-    g.setColor(0.07,0.08,0.15); g.circle("fill",x,y,r*0.42,8)
-    g.setColor(0.98,0.65,0.85); g.circle("fill",x,y,r*0.17,6)
+end
+function V:hasSprites()
+    return self.atlas~=nil
+end
+local function sprite(self,name,x,y,r,angle)
+    local g=love.graphics
+    local quad=self.quads[name]
+    if not self.atlas or not quad then return false end
+    local mode,alpha=g.getBlendMode()
+    g.setBlendMode("alpha","premultiplied")
+    g.setColor(1,1,1,1)
+    local scale=r/43
+    g.draw(self.atlas,quad,x,y,angle or 0,scale,scale,48,48)
+    g.setBlendMode(mode,alpha)
+    return true
+end
+function V:player(p,faceX,faceY)
+    local g=love.graphics
+    local angle=p.attackAngle or 0
+    if p.isDashing then
+        angle=math.atan2(p.dashDirY,p.dashDirX)
+        g.setColor(0.34,0.84,1,0.45)
+        g.circle("fill",p.x,p.y,p.radius+3)
+    elseif p.invulnTimer>0 and math.floor(p.invulnTimer*20)%2==0 then
+        g.setColor(1,0.3,0.3,0.65)
+        g.circle("fill",p.x,p.y,p.radius+3)
+    elseif not p.isAttacking and faceX and faceY and (faceX~=0 or faceY~=0) then
+        angle=math.atan2(faceY,faceX)
+    end
+    return sprite(self,"player",p.x,p.y,p.radius,angle)
+end
+function V:enemy(e,px,py)
+    local g=love.graphics
+    local angle=0
+    if e.type~="shooter" and px and py then
+        local dx,dy=px-e.x,py-e.y
+        if dx~=0 or dy~=0 then angle=math.atan2(dy,dx) end
+    end
+    if not sprite(self,e.type,e.x,e.y,e.radius,angle) then
+        g.setColor(e.hitFlash>0 and {1,1,1} or e.color)
+        g.circle("fill",e.x,e.y,e.radius)
+    end
+    if e.hitFlash>0 then
+        g.setColor(1,0.88,0.82,0.8)
+        local old=g.getLineWidth()
+        g.setLineWidth(1.5)
+        g.circle("line",e.x,e.y,e.radius)
+        g.setLineWidth(old)
+    end
 end
 return V

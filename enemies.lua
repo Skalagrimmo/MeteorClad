@@ -216,7 +216,9 @@ end
 
 function Enemies:draw()
     local Utils = ctx.utils
-    local detailed=Visual.detail and #self.list<=96 and not (ctx.benchmark and ctx.benchmark.open)
+    -- Preserve the legacy benchmark renderer and bounded crowded fallback.
+    -- Both visual modes keep recognizable sprites during ordinary waves.
+    local detailed=Visual:hasSprites() and #self.list<=96 and not (ctx.benchmark and ctx.benchmark.open)
     local hasDamagedEnemy = false
 
     -- Keep the original per-enemy painter order whenever HP bars are needed.
@@ -263,7 +265,7 @@ function Enemies:draw()
         else
             love.graphics.setColor(e.color)
         end
-        if detailed then Visual:enemy(e)
+        if detailed then Visual:enemy(e,ctx.player.x,ctx.player.y)
         else love.graphics.circle("fill", e.x, e.y, e.radius) end
 
         -- Full-health enemies do not need a visible HP bar.

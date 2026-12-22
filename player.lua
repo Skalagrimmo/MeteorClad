@@ -174,8 +174,8 @@ function Player:draw()
     else
         love.graphics.setColor(0.2, 0.6, 1)
     end
-    if Visual.detail and not (ctx.benchmark and ctx.benchmark.open) and not self.isDashing and self.invulnTimer<=0 then
-        Visual:player(self)
+    if Visual:hasSprites() and not (ctx.benchmark and ctx.benchmark.open) then
+        Visual:player(self,Input.faceX,Input.faceY)
     else love.graphics.circle("fill", self.x, self.y, self.radius) end
 
     if self.isAttacking then
