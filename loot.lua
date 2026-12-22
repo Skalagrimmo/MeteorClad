@@ -4,6 +4,7 @@ local Loot = {
 }
 
 local CircleBatch = require("circle_batch")
+local CombatFX = require("combat_fx")
 
 local ctx
 
@@ -41,6 +42,7 @@ function Loot:update(dt)
 
         if d <= Player.radius + orb.radius then
             Player.xp = Player.xp + orb.value
+            CombatFX:emit(ctx,"pickup",orb.x,orb.y,14)
             table.remove(self.orbs, i)
             if Player.xp >= Player.xpToNext then
                 ctx.game:triggerLevelUp()
@@ -52,6 +54,7 @@ end
 
 function Loot:draw()
     if #self.orbs == 0 then return end
+    if CombatFX:drawLoot(ctx,self.orbs) then return end
 
     if not self.drawBatch then
         self.drawBatch = CircleBatch:newBatch(math.max(CircleBatch.initialCapacity, #self.orbs))

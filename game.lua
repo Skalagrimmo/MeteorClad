@@ -11,12 +11,14 @@ local Game = {
 local ctx
 local Reward = require("reward_pool")
 local Shop = require("shop")
+local CombatFX = require("combat_fx")
 
 function Game:bind(gameCtx)
     ctx = gameCtx
 end
 
 function Game:reset()
+    CombatFX:clear()
     self.state = "playing"
     self.wave = 1
     self.waveTimer = 0
@@ -96,6 +98,7 @@ function Game:selectUpgrade(index)
 end
 
 function Game:openReward()
+    CombatFX:clear()
     self.shards=self.shards+5+self.wave
     self.rewardOffers=Reward.roll(ctx.player)
     self.rerolled=false
@@ -132,6 +135,7 @@ end
 function Game:leaveShop()
     if self.state~="shop" then return false end
     self.shopOffers={}
+    CombatFX:clear()
     self.wave=self.wave+1
     self.waveTimer=0
     self.state="playing"

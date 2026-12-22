@@ -1,6 +1,7 @@
 -- enemies.lua
 local CircleBatch = require("circle_batch")
 local Visual = require("visual")
+local CombatFX = require("combat_fx")
 
 local Enemies = {
     list = {}
@@ -105,6 +106,7 @@ function Enemies:kill(index)
         Player.hp = math.min(Player.maxHp, Player.hp + Player.lifesteal)
     end
     ctx.loot:spawnXP(e.x, e.y, e.xp)
+    CombatFX:emit(ctx,"death",e.x,e.y,e.radius+8)
     table.remove(self.list, index)
 end
 

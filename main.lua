@@ -16,6 +16,7 @@ local CircleBatch = require("circle_batch")
 local View = require("viewport")
 local Input = require("input")
 local Visual = require("visual")
+local CombatFX = require("combat_fx")
 local Menu = require("menu")
 local Version = require("version")
 local paused = false
@@ -82,6 +83,7 @@ function love.load()
     loadInterfaceFont()
     math.randomseed(os.time())
     Visual:load()
+    CombatFX:load()
     Menu:load()
     Game:reset()
     Game.state="menu"
@@ -119,6 +121,7 @@ function love.update(dt)
         -- The controlled radial test is stationary; pause the game simulation.
         return
     elseif not paused then
+        if Game.state == "playing" then CombatFX:update(dt) end
         Game:update(dt)
         if Game.state ~= "playing" then Input:reset() end
     end
@@ -241,6 +244,8 @@ function love.draw()
     drawProfiled("loot_draw_cpu", Loot, profiling)
     drawProfiled("player_draw_cpu", Player, profiling)
     drawProfiled("enemies_draw_cpu", Enemies, profiling)
+    -- Combat telegraphs and particles stay under dangerous projectiles and HUD.
+    if not Benchmark.open then CombatFX:drawWorld() end
     drawProfiled("projectiles_draw_cpu", Projectiles, profiling)
     drawProfiled("ui_draw_cpu", UI, profiling)
     drawProfiled("benchmark_draw_cpu", Benchmark, profiling)

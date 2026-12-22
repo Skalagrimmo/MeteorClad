@@ -5,6 +5,7 @@ local ctx
 local Input = require("input")
 local Arsenal = require("arsenal")
 local Visual = require("visual")
+local CombatFX = require("combat_fx")
 
 function Player:bind(gameCtx)
     ctx = gameCtx
@@ -79,6 +80,7 @@ function Player:takeDamage(amount)
     if self.isDashing or self.invulnTimer > 0 then return false end
     self.hp = self.hp - amount
     self.invulnTimer = 0.6
+    CombatFX:emit(ctx,"hurt",self.x,self.y,self.radius+8)
     if self.hp <= 0 then
         self.hp = 0
         ctx.game.state = "gameover"
@@ -158,8 +160,9 @@ function Player:update(dt)
 end
 
 function Player:draw()
-    Arsenal.draw(self)
-    if self.isWhirlwinding then
+    local astral=CombatFX:active(ctx)
+    if astral then CombatFX:drawPlayerBack(self) else Arsenal.draw(self) end
+    if self.isWhirlwinding and not astral then
         local progress = 1 - (self.whirlwindAnimTimer / self.whirlwindDuration)
         love.graphics.setColor(0.3, 0.85, 1, 0.35 * (1 - progress))
         love.graphics.circle("fill", self.x, self.y, self.whirlwindRange)
@@ -178,7 +181,10 @@ function Player:draw()
         Visual:player(self,Input.faceX,Input.faceY)
     else love.graphics.circle("fill", self.x, self.y, self.radius) end
 
-    if self.isAttacking then
+    if astral then
+        CombatFX:drawModules(self)
+        CombatFX:drawAttack(self)
+    elseif self.isAttacking then
         love.graphics.setColor(0.65, 0.8, 1, 0.6)
         love.graphics.arc("fill", self.x, self.y, self.attackRange, self.attackAngle - self.attackArc, self.attackAngle + self.attackArc)
     end

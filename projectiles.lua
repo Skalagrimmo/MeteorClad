@@ -1,4 +1,5 @@
 -- projectiles.lua
+local CombatFX=require("combat_fx")
 local Projectiles = {
     list = {}
 }
@@ -41,6 +42,8 @@ function Projectiles:tryDeflect(px, py, range, attackAngle, attackArc, damageMul
                     p.damage = math.floor(p.damage * damageMult + Player.damage * 0.5)
                     p.speed = p.speed * 1.65
                     p.radius = 8
+                    p.reflected = true -- render style only
+                    CombatFX:emit(ctx,"reflect",p.x,p.y,22)
 
                     local newAngle = (attackArc >= math.pi) and angleToProj or attackAngle
                     p.vx = math.cos(newAngle) * p.speed
@@ -85,6 +88,16 @@ function Projectiles:update(dt)
             end
         end
 
+        if hit and p.owner=="player" then
+            if p.style=="nebula_bloom" then
+                CombatFX:emit(ctx,"bloom",p.x,p.y,p.splash or 45)
+            elseif p.reflected then
+                CombatFX:emit(ctx,"reflect",p.x,p.y,p.splash or 45)
+            else
+                CombatFX:emit(ctx,"impact",p.x,p.y,12)
+            end
+        end
+
         if hit or p.x < -50 or p.x > arena.width + 50 or p.y < -50 or p.y > arena.height + 50 then
             table.remove(self.list, i)
         end
@@ -92,6 +105,7 @@ function Projectiles:update(dt)
 end
 
 function Projectiles:draw()
+    if CombatFX:drawProjectiles(ctx,self.list) then return end
     for _, p in ipairs(self.list) do
         if p.owner == "enemy" then
             love.graphics.setColor(0.95, 0.3, 1.0)
