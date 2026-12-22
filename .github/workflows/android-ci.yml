@@ -39,10 +39,17 @@ jobs:
           git -C "$RUNNER_TEMP/love-android" submodule update --init --recursive
           git -C "$RUNNER_TEMP/love-android" rev-parse HEAD
 
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
       - name: Install SDK and NDK
         shell: bash
         run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;25.2.9519653"
+          set -o pipefail
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;25.2.9519653" 2>&1 | tee sdk-install.log
+          test -d "$ANDROID_HOME/ndk/25.2.9519653"
 
       - name: Embed game and configure app
         shell: bash
@@ -115,6 +122,7 @@ jobs:
         with:
           name: meteorclad-android-diagnostics
           path: |
+            sdk-install.log
             build-output.log
             apk-files.txt
             dist/apk-info.txt
