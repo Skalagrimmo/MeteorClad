@@ -4,6 +4,7 @@ local Player = {}
 local ctx
 local Input = require("input")
 local Arsenal = require("arsenal")
+local Visual = require("visual")
 
 function Player:bind(gameCtx)
     ctx = gameCtx
@@ -173,7 +174,9 @@ function Player:draw()
     else
         love.graphics.setColor(0.2, 0.6, 1)
     end
-    love.graphics.circle("fill", self.x, self.y, self.radius)
+    if Visual.detail and not (ctx.benchmark and ctx.benchmark.open) and not self.isDashing and self.invulnTimer<=0 then
+        Visual:player(self)
+    else love.graphics.circle("fill", self.x, self.y, self.radius) end
 
     if self.isAttacking then
         love.graphics.setColor(0.65, 0.8, 1, 0.6)

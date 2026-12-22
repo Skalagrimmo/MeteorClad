@@ -823,6 +823,10 @@ function Benchmark:close()
         ctx.game:reset()
     end
 
+    if self.returnToMenu then
+        ctx.game.state="menu"
+        self.returnToMenu=false
+    end
     self.open = false
     self.running = false
     self.profileFrameEnabled = false

@@ -1,5 +1,6 @@
 -- enemies.lua
 local CircleBatch = require("circle_batch")
+local Visual = require("visual")
 
 local Enemies = {
     list = {}
@@ -215,6 +216,7 @@ end
 
 function Enemies:draw()
     local Utils = ctx.utils
+    local detailed=Visual.detail and #self.list<=96 and not (ctx.benchmark and ctx.benchmark.open)
     local hasDamagedEnemy = false
 
     -- Keep the original per-enemy painter order whenever HP bars are needed.
@@ -226,7 +228,7 @@ function Enemies:draw()
         end
     end
 
-    if not hasDamagedEnemy and #self.list > 0 then
+    if not detailed and not hasDamagedEnemy and #self.list > 0 then
         if not self.drawBatch then
             self.drawBatch = CircleBatch:newBatch(
                 math.max(CircleBatch.initialCapacity, #self.list)
@@ -261,7 +263,8 @@ function Enemies:draw()
         else
             love.graphics.setColor(e.color)
         end
-        love.graphics.circle("fill", e.x, e.y, e.radius)
+        if detailed then Visual:enemy(e)
+        else love.graphics.circle("fill", e.x, e.y, e.radius) end
 
         -- Full-health enemies do not need a visible HP bar.
         if e.hp < e.maxHp then

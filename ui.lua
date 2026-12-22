@@ -1,6 +1,7 @@
 -- ui.lua
 local UI = {}
 local Input = require("input")
+local Shop = require("shop")
 
 local ctx
 
@@ -100,6 +101,45 @@ function UI:draw()
         love.graphics.printf("ПРОПУСТИТИ [ENTER]",410,452,280,"center")
     end
 
+    if Game.state=="shop" then
+        love.graphics.setColor(0.035,0.045,0.1,0.98)
+        love.graphics.rectangle("fill",0,0,w,h)
+        love.graphics.setColor(0.55,0.85,1)
+        love.graphics.printf("ASTRAL EXCHANGE // ХВИЛЯ "..Game.wave,0,85,w,"center")
+        love.graphics.setColor(1,0.84,0.45)
+        love.graphics.printf("УЛАМКИ: "..Game.shards.."   |   HP: "..Player.hp.."/"..Player.maxHp,0,120,w,"center")
+        local tiers={common={0.55,0.75,0.85},rare={0.7,0.5,1},anomaly={1,0.45,0.45}}
+        local labels={common="ЗВИЧАЙНИЙ",rare="РІДКІСНИЙ",anomaly="АНОМАЛІЯ"}
+        for i=1,4 do
+            local o=Game.shopOffers[i]
+            local x=30+(i-1)*190
+            love.graphics.setColor(0.10,0.15,0.23)
+            love.graphics.rectangle("fill",x,180,170,240,8,8)
+            if o then
+                love.graphics.setColor(tiers[o.rarity])
+                love.graphics.rectangle("line",x,180,170,240,8,8)
+                love.graphics.printf(labels[o.rarity],x+6,195,158,"center")
+                love.graphics.printf("["..i.."] "..o.item.name,x+8,224,154,"center")
+                local ranks=o.kind=="weapon" and Player.weaponRanks or o.kind=="relic" and Player.relicRanks
+                if ranks then love.graphics.printf("Ранг "..math.min(o.item.maxRank,(ranks[o.item.id] or 0)+(o.sold and 0 or 1)),x+8,256,154,"center") end
+                love.graphics.setColor(0.9,0.94,1)
+                love.graphics.printf(o.item.desc,x+10,282,150,"center")
+                local available=not o.sold and Game.shards>=o.price and (o.kind~="support" or Player.hp<Player.maxHp)
+                love.graphics.setColor(available and {0.18,0.42,0.34} or {0.18,0.19,0.25})
+                love.graphics.rectangle("fill",x+8,370,154,40,6,6)
+                love.graphics.setColor(1,1,1)
+                love.graphics.printf(o.sold and "ПРИДБАНО" or (o.kind=="support" and Player.hp>=Player.maxHp) and "HP ПОВНЕ" or ("КУПИТИ · "..o.price),x+8,383,154,"center")
+            end
+        end
+        love.graphics.setColor(0.19,0.25,0.42)
+        love.graphics.rectangle("fill",70,455,280,60,8,8)
+        love.graphics.setColor(0.13,0.35,0.32)
+        love.graphics.rectangle("fill",450,455,280,60,8,8)
+        love.graphics.setColor(1,1,1)
+        love.graphics.printf("ОНОВИТИ [Q] · "..Shop.rerollCost(Game),70,478,280,"center")
+        love.graphics.printf("НАСТУПНА ХВИЛЯ [ENTER]",450,478,280,"center")
+    end
+
     -- Екран Level Up
     if Game.state == "levelup" then
         love.graphics.setColor(0, 0, 0, 0.8)
@@ -143,14 +183,12 @@ function UI:draw()
         love.graphics.printf("ВИ ЗАГИНУЛИ", 0, 240, w, "center")
         love.graphics.setColor(1, 1, 1)
         love.graphics.printf("Рівень: " .. Player.level .. " | Хвиля: " .. Game.wave .. " | Очки: " .. Game.score, 0, 270, w, "center")
-        if Input.mobile then
-            love.graphics.setColor(0.15,0.3,0.45)
-            love.graphics.rectangle("fill",290,305,220,60,8,8)
-            love.graphics.setColor(1,1,1)
-            love.graphics.printf("ГРАТИ ЗНОВУ",290,328,220,"center")
-        else
-            love.graphics.printf("Натисніть [R] щоб почати знову", 0, 310, w, "center")
-        end
+        love.graphics.setColor(0.15,0.3,0.45)
+        love.graphics.rectangle("fill",290,305,220,60,8,8)
+        love.graphics.rectangle("fill",290,380,220,60,8,8)
+        love.graphics.setColor(1,1,1)
+        love.graphics.printf("ГРАТИ ЗНОВУ [R]",290,328,220,"center")
+        love.graphics.printf("ГОЛОВНЕ МЕНЮ [M]",290,403,220,"center")
     end
 end
 

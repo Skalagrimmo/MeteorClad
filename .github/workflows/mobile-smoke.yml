@@ -16,6 +16,7 @@ jobs:
           for f in ./*.lua tests/*.lua; do luac5.1 -p "$f" || exit 1; done
           lua5.1 tests/mobile_smoke.lua
           lua5.1 tests/cosmic_smoke.lua
+          lua5.1 tests/shop_smoke.lua
       - name: Build LOVE package
         run: zip -r MeteorClad-stage-h.love ./*.lua fonts
       - uses: actions/upload-artifact@v4

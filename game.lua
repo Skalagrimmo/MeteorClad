@@ -10,6 +10,7 @@ local Game = {
 
 local ctx
 local Reward = require("reward_pool")
+local Shop = require("shop")
 
 function Game:bind(gameCtx)
     ctx = gameCtx
@@ -22,6 +23,8 @@ function Game:reset()
     self.score = 0
     self.shards = 0
     self.rewardOffers = {}
+    self.shopOffers = {}
+    self.shopRolls = 0
     self.rerolled = false
     self.choices = {}
     self.choiceType = nil
@@ -112,6 +115,23 @@ function Game:selectReward(index)
     if self.state~="reward" then return false end
     if index~=0 and not Reward.apply(self.rewardOffers[index],ctx.player,self) then return false end
     self.rewardOffers={}
+    self.shopOffers=Shop.roll(ctx.player,self.wave)
+    self.shopRolls=0
+    self.state="shop"
+    return true
+end
+
+function Game:buyShop(index)
+    return Shop.buy(self,ctx.player,index)
+end
+
+function Game:rerollShop()
+    return Shop.reroll(self,ctx.player)
+end
+
+function Game:leaveShop()
+    if self.state~="shop" then return false end
+    self.shopOffers={}
     self.wave=self.wave+1
     self.waveTimer=0
     self.state="playing"
@@ -187,6 +207,10 @@ end
 function Game:keypressed(key)
     if key == "r" and self.state == "gameover" then
         self:reset()
+    elseif self.state == "shop" then
+        if key=="return" then self:leaveShop()
+        elseif key=="q" then self:rerollShop()
+        elseif tonumber(key) and tonumber(key)>=1 and tonumber(key)<=4 then self:buyShop(tonumber(key)) end
     elseif self.state == "reward" then
         if key=="1" or key=="2" or key=="3" then self:selectReward(tonumber(key))
         elseif key=="q" then self:rerollReward()
@@ -201,7 +225,16 @@ function Game:keypressed(key)
 end
 
 function Game:mousepressed(x, y, button)
-    if self.state == "reward" and button == 1 then
+    if self.state=="shop" and button==1 then
+        for i=1,4 do
+            local cx=30+(i-1)*190
+            if x>=cx and x<=cx+170 and y>=180 and y<=420 then self:buyShop(i); return end
+        end
+        if y>=455 and y<=515 then
+            if x>=70 and x<=350 then self:rerollShop()
+            elseif x>=450 and x<=730 then self:leaveShop() end
+        end
+    elseif self.state == "reward" and button == 1 then
         for i=1,#self.rewardOffers do
             local cx=110+(i-1)*200
             if x>=cx and x<=cx+180 and y>=185 and y<=405 then self:selectReward(i); return end

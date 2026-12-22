@@ -31,6 +31,7 @@ jobs:
           for f in ./*.lua tests/*.lua; do luac5.1 -p "$f" || exit 1; done
           lua5.1 tests/mobile_smoke.lua
           lua5.1 tests/cosmic_smoke.lua
+          lua5.1 tests/shop_smoke.lua
 
       - name: Fetch pinned LÖVE Android runtime
         shell: bash
@@ -62,7 +63,7 @@ jobs:
           test -f "$runtime/app/src/embed/assets/main.lua"
           props="$runtime/gradle.properties"
           sed -i '/^app\.name_byte_array=/d; /^app\.name=/d; /^app\.application_id=/d; /^app\.orientation=/d; /^app\.version_code=/d; /^app\.version_name=/d' "$props"
-          printf '\napp.name=MeteorClad\napp.application_id=org.skalagrimmo.meteorclad\napp.orientation=landscape\napp.version_code=%s\napp.version_name=0.8-dev.%s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" >> "$props"
+          printf '\napp.name=MeteorClad\napp.application_id=org.skalagrimmo.meteorclad\napp.orientation=landscape\napp.version_code=%s\napp.version_name=0.9-dev.%s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" >> "$props"
           # Debug normally adds x86_64; keep the two ARM ABIs needed by our phones.
           sed -i "/abiFilters += 'x86_64'/d" "$runtime/love/build.gradle"
 

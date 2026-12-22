@@ -8,5 +8,7 @@ return {
     {id="astral_hooks", name="Astral Hooks", desc="+35 до радіуса збору XP.", maxRank=3,
         apply=function(p) p.pickupRadius=p.pickupRadius+35 end},
     {id="pocket_eclipse", name="Pocket Eclipse", desc="Кожні 6 с: уповільнення ворогів на 2 с.", maxRank=3},
-    {id="false_eye", name="False Eye", desc="Додатковий автоматичний постріл кожні 3 с.", maxRank=3}
+    {id="false_eye", name="False Eye", desc="Додатковий автоматичний постріл кожні 3 с.", maxRank=3},
+    {id="fractured_core",name="Fractured Core",desc="+35% шкоди імпульсу, -15 макс. HP.",maxRank=1,
+        apply=function(p) p.damage=math.floor(p.damage*1.35); p.maxHp=math.max(1,p.maxHp-15); p.hp=math.min(p.hp,p.maxHp) end}
 }

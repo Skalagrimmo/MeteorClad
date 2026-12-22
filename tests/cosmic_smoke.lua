@@ -27,6 +27,8 @@ assert(Game.state=="reward" and Game.shards==16)
 assert(Game:rerollReward() and Game.shards==6)
 assert(not Game:rerollReward())
 assert(Game:selectReward(0))
+assert(Game.state=="shop" and Game.wave==1)
+assert(Game:leaveShop())
 assert(Game.state=="playing" and Game.wave==2 and ctx.enemies.spawned==2)
 assert(not Game:selectReward(1))
 for _,w in ipairs(require("weapons")) do p.weaponRanks[w.id]=w.maxRank end

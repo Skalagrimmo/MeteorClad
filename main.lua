@@ -15,6 +15,8 @@ local VectorLab = require("vector_lab")
 local CircleBatch = require("circle_batch")
 local View = require("viewport")
 local Input = require("input")
+local Visual = require("visual")
+local Menu = require("menu")
 local paused = false
 local function setPaused(value)
     paused = value
@@ -66,7 +68,7 @@ local function loadInterfaceFont()
 end
 
 function love.load()
-    love.window.setTitle("MeteorClad - Hack'n'Slash RPG (v0.8-dev)")
+    love.window.setTitle("MeteorClad - Astral Exchange (v0.9-dev)")
     Input.mobile = love.system.getOS() == "Android" or love.system.getOS() == "iOS"
     View.width, View.height = Config.arena.width, Config.arena.height
     if Input.mobile then
@@ -78,7 +80,21 @@ function love.load()
     CircleBatch:init()
     loadInterfaceFont()
     math.randomseed(os.time())
+    Visual:load()
+    Menu:load()
     Game:reset()
+    Game.state="menu"
+end
+
+local function menuAction(action)
+    if action=="start" then Game:reset()
+    elseif action=="settings" or action=="menu" then Game.state=action
+    elseif action=="toggle" then Visual:toggle()
+    elseif action=="benchmark" then
+        Benchmark.returnToMenu=true
+        Benchmark:openMobilePanel()
+    elseif action=="quit" then love.event.quit() end
+    Input:reset()
 end
 
 function love.resize(w,h)
@@ -108,6 +124,14 @@ function love.update(dt)
 end
 
 function love.keypressed(key)
+    if not Benchmark.open and (Game.state=="menu" or Game.state=="settings") then
+        if key=="f6" then menuAction("benchmark")
+        elseif key=="return" and Game.state=="menu" then menuAction("start")
+        elseif key=="escape" and Game.state=="settings" then menuAction("menu") end
+        return
+    end
+    if paused and key=="m" then setPaused(false); Game.state="menu"; return end
+    if Game.state=="gameover" and key=="m" and not Benchmark.open then Game.state="menu"; return end
     if key == "escape" and not Benchmark.open and not VectorLab.radialOpen and not VectorLab.active and Game.state == "playing" then
         setPaused(not paused)
         return
@@ -134,9 +158,18 @@ local function restartHit(x,y)
 end
 
 function love.mousepressed(x, y, button, istouch)
-    if (istouch and Input.mobile) or Benchmark.open or VectorLab.radialOpen or paused then return end
+    if (istouch and Input.mobile) or Benchmark.open or VectorLab.radialOpen then return end
     x,y = View:toWorld(x,y)
-    if View:contains(x,y) then Game:mousepressed(x,y,button) end
+    if not View:contains(x,y) then return end
+    if paused then
+        if button==1 and restartHit(x,y) then setPaused(false)
+        elseif button==1 and x>=290 and x<=510 and y>=380 and y<=440 then setPaused(false); Game.state="menu" end
+    elseif Game.state=="menu" or Game.state=="settings" then
+        if button==1 then menuAction(Menu:action(Game.state,x,y)) end
+    elseif Game.state=="gameover" then
+        if button==1 and restartHit(x,y) then Game:reset()
+        elseif button==1 and x>=290 and x<=510 and y>=380 and y<=440 then Game.state="menu" end
+    else Game:mousepressed(x,y,button) end
 end
 
 function love.touchpressed(id, x, y, dx, dy, pressure)
@@ -144,7 +177,8 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
     x,y = View:toWorld(x,y)
     if not View:contains(x,y) then return end
     if paused then
-        if restartHit(x,y) then setPaused(false) end
+        if restartHit(x,y) then setPaused(false)
+        elseif x>=290 and x<=510 and y>=380 and y<=440 then setPaused(false); Game.state="menu" end
         return
     end
     if (Benchmark.open or Game.state == "playing") and Benchmark:touchpressed(x,y) then
@@ -153,10 +187,13 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
         return
     end
     if Benchmark.open then return end
-    if Game.state == "levelup" or Game.state == "reward" then
+    if Game.state=="menu" or Game.state=="settings" then
+        menuAction(Menu:action(Game.state,x,y))
+    elseif Game.state == "levelup" or Game.state == "reward" or Game.state=="shop" then
         Game:mousepressed(x,y,1)
     elseif Game.state == "gameover" then
-        if restartHit(x,y) then Game:reset() end
+        if restartHit(x,y) then Game:reset()
+        elseif x>=290 and x<=510 and y>=380 and y<=440 then Game.state="menu" end
     elseif Game.state == "playing" then
         if Input:pressed(id,x,y,Player) == "pause" then setPaused(true) end
     end
@@ -185,6 +222,11 @@ end
 
 function love.draw()
     View:beginDraw()
+    if not Benchmark.open and (Game.state=="menu" or Game.state=="settings") then
+        Menu:draw(Game.state)
+        View:endDraw()
+        return
+    end
     if VectorLab.radialOpen then
         VectorLab:draw()
         View:endDraw()
@@ -194,6 +236,7 @@ function love.draw()
     local profiling = Benchmark:isCollectingProfile()
     local startedAt = profiling and love.timer.getTime() or nil
 
+    if not Benchmark.open then Visual:background() end
     drawProfiled("loot_draw_cpu", Loot, profiling)
     drawProfiled("player_draw_cpu", Player, profiling)
     drawProfiled("enemies_draw_cpu", Enemies, profiling)
@@ -229,6 +272,10 @@ function love.draw()
         love.graphics.rectangle("fill",290,305,220,60,8,8)
         love.graphics.setColor(1,1,1)
         love.graphics.printf(Input.mobile and "ПРОДОВЖИТИ" or "ESC — ПРОДОВЖИТИ",290,328,220,"center")
+        love.graphics.setColor(0.15,0.3,0.45)
+        love.graphics.rectangle("fill",290,380,220,60,8,8)
+        love.graphics.setColor(1,1,1)
+        love.graphics.printf("ГОЛОВНЕ МЕНЮ [M]",290,403,220,"center")
     end
     View:endDraw()
 end
