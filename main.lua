@@ -21,6 +21,8 @@ local Menu = require("menu")
 local Skin = require("astral_ui")
 local Audio = require("audio")
 local Balance=require("balance_log")
+local Perf=require("performance_log")
+local pendingDrawSample=nil
 local Version = require("version")
 local paused = false
 local function setPaused(value)
@@ -43,8 +45,13 @@ local ctx = {
     vectorLab = VectorLab,
     balanceEnabled = true,
     balanceMeta = function()
+        local size=""
+        if love.graphics and love.graphics.getDimensions then
+            local w,h=love.graphics.getDimensions()
+            size=" drawable="..w.."x"..h
+        end
         return "graphics="..(Visual.detail and "standard" or "low")..
-            " music="..math.floor(Audio.musicVolume*100+0.5).." sfx="..math.floor(Audio.sfxVolume*100+0.5)
+            " music="..math.floor(Audio.musicVolume*100+0.5).." sfx="..math.floor(Audio.sfxVolume*100+0.5)..size
     end
 }
 
@@ -136,16 +143,32 @@ function love.focus(focused)
 end
 
 function love.update(dt)
+    pendingDrawSample=nil
+    local sample
+    if not paused and not Benchmark.open and not VectorLab.radialOpen and Game.state=="playing" then
+        sample=Balance:performanceSample(ctx)
+    end
+    local clock=sample and love.timer.getTime
+    local start=clock and clock()
+    local afterFX,afterGame
     if Benchmark.open then
         Benchmark:update(dt)
     elseif VectorLab.radialOpen then
         -- The controlled radial test is stationary; pause the game simulation.
     elseif not paused then
         if Game.state == "playing" then CombatFX:update(dt) end
+        if clock then afterFX=clock() end
         Game:update(dt)
         if Game.state ~= "playing" then Input:reset() end
+        if clock then afterGame=clock() end
     end
     Audio:update(dt,Game.state,Game.wave,paused or Benchmark.open or VectorLab.radialOpen)
+    -- Exclude transition frames (including synchronous checkpoints) from timing.
+    if clock and Game.state=="playing" and Balance:performanceValid(ctx,sample) then
+        local finish=clock()
+        Perf.updateSample(sample,ctx,CombatFX,finish-start,afterGame-afterFX,afterFX-start,finish-afterGame)
+        pendingDrawSample=sample
+    end
 end
 
 function love.keypressed(key)
@@ -240,17 +263,24 @@ function love.touchreleased(id,x,y)
     Input:released(id,x,y,Player,Enemies,not Benchmark.open and not paused and Game.state=="playing")
 end
 
-local function drawProfiled(sectionName, system, profiling)
-    local startedAt = profiling and love.timer.getTime() or nil
+local function drawProfiled(sectionName, system, profiling, sample, key)
+    local startedAt = (profiling or sample) and love.timer.getTime() or nil
 
     system:draw()
 
     if profiling then
         Benchmark:recordProfile(sectionName, love.timer.getTime() - startedAt)
+    elseif sample then
+        Perf.record(sample,key,love.timer.getTime()-startedAt)
     end
 end
 
 function love.draw()
+    local sample=pendingDrawSample
+    pendingDrawSample=nil -- a sample is consumed at most once
+    if paused or Game.state~="playing" or VectorLab.radialOpen or not Balance:performanceValid(ctx,sample) then sample=nil end
+    local clock=sample and love.timer.getTime
+    local drawStart=clock and clock()
     View:beginDraw()
     if not Benchmark.open and (Game.state=="menu" or Game.state=="settings") then
         Menu:draw(Game.state)
@@ -266,14 +296,18 @@ function love.draw()
     local profiling = Benchmark:isCollectingProfile()
     local startedAt = profiling and love.timer.getTime() or nil
 
+    local phase=clock and clock()
     if not Benchmark.open then Visual:background() end
-    drawProfiled("loot_draw_cpu", Loot, profiling)
-    drawProfiled("player_draw_cpu", Player, profiling)
-    drawProfiled("enemies_draw_cpu", Enemies, profiling)
+    if clock then Perf.record(sample,"background",clock()-phase) end
+    drawProfiled("loot_draw_cpu", Loot, profiling,sample,"loot")
+    drawProfiled("player_draw_cpu", Player, profiling,sample,"player")
+    drawProfiled("enemies_draw_cpu", Enemies, profiling,sample,"enemies")
     -- Combat telegraphs and particles stay under dangerous projectiles and HUD.
+    phase=clock and clock()
     if not Benchmark.open then CombatFX:drawWorld() end
-    drawProfiled("projectiles_draw_cpu", Projectiles, profiling)
-    drawProfiled("ui_draw_cpu", UI, profiling)
+    if clock then Perf.record(sample,"world_fx",clock()-phase) end
+    drawProfiled("projectiles_draw_cpu", Projectiles, profiling,sample,"projectiles")
+    drawProfiled("ui_draw_cpu", UI, profiling,sample,"ui")
     drawProfiled("benchmark_draw_cpu", Benchmark, profiling)
     VectorLab:draw()
 
@@ -307,4 +341,8 @@ function love.draw()
         love.graphics.pop()
     end
     View:endDraw()
+    if clock then
+        Perf.record(sample,"draw",clock()-drawStart)
+        Perf.drawStats(sample,love.graphics)
+    end
 end

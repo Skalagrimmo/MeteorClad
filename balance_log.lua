@@ -1,9 +1,10 @@
--- Balance B1: local-only aggregated run telemetry. No gameplay RNG or network.
+-- Balance B2: local-only aggregated run telemetry. No gameplay RNG or network.
 -- Enabled only by the real game context; legacy benchmarks and ordinary tests
 -- do not collect. No per-hit tables or per-frame disk writes.
 local B={running=false,rows={},current=nil,lastText=nil,copyState=nil,
-    schema=1,maxRows=64,maxActions=48}
+    schema=2,maxRows=64,maxActions=48}
 local Version=require("version")
+local Perf=require("performance_log")
 local weaponOrder={"meteor_edge","halo_burst","reflection","orbit_needler","nebula_bloom","singularity_fang","false_eye","other"}
 local enemyOrder={"grunt","rusher","tank","shooter","other"}
 local function counter(keys)
@@ -47,7 +48,7 @@ function B:begin(ctx,p,g)
 end
 function B:beginWave(ctx,p,g)
     if not self.running or self.context~=ctx or (ctx.benchmark and ctx.benchmark.open) then return end
-    local row={wave=g.wave,start=snap(p,g),active=0,fight=0,frames=0,hist={},
+    local row={wave=g.wave,start=snap(p,g),active=0,fight=0,frames=0,hist={},perf=Perf.new(),
         damageTaken=0,incoming={},healing={kill=0,upgrade=0,reward=0,shop=0},
         spawn=counter(enemyOrder),kills=counter(enemyOrder),weapons=weaponCounters(),
         killShards=0,bonus=0,rewardGain=0,spent=0,rerolls=0,buys=0,actions={},actionCount=0}
@@ -67,6 +68,15 @@ function B:tick(ctx,dt,hasEnemies)
     r.frames=r.frames+1
     local bin=math.min(121,math.max(1,math.ceil(dt*1000)))
     r.hist[bin]=r.hist[bin]+1
+    Perf.frame(r.perf,dt)
+end
+-- Called before the next gameplay tick; no timing in benchmark or modal states.
+function B:performanceSample(ctx)
+    if not self:active(ctx) or not love or not love.timer or not love.timer.getTime then return nil end
+    if self.current.frames%Perf.stride==0 then return self.current.perf end
+end
+function B:performanceValid(ctx,sample)
+    return sample~=nil and self:active(ctx) and self.current.perf==sample
 end
 function B:use(ctx,key)
     if not self:active(ctx) then return end
@@ -162,12 +172,14 @@ local function rowText(r,ending)
     lines[#lines+1]="  weapon uses/hits/effective_damage/lethal_hits="..(#weapons>0 and table.concat(weapons,";") or "-")
     lines[#lines+1]="  actions="..(#r.actions>0 and table.concat(r.actions,";") or "-")..
         (r.actionCount>#r.actions and (";+"..(r.actionCount-#r.actions).." omitted") or "")
+    for _,line in ipairs(Perf.lines(r.perf)) do lines[#lines+1]=line end
     return table.concat(lines,"\n")
 end
 function B:serialize(p,g)
-    local lines={"MeteorClad "..Version.." BALANCE B1 schema="..self.schema,
+    local lines={"MeteorClad "..Version.." BALANCE B2 schema="..self.schema,
         "Outcome="..(self.outcome or "active").." cause="..(self.cause or "-").." | "..(self.meta or "-"),
-        "HP=start/clear/end (each current/max); P95ms from active gameplay dt, 1ms buckets; damage excludes overkill; random waves."}
+        "HP=start/clear/end (each current/max); P95ms from active gameplay dt, 1ms buckets; damage excludes overkill; random waves.",
+        "Perf: frame stalls all active dt; detailed CPU wall timings/objects/memory sampled 1 in "..Perf.stride.." gameplay frames; transitions excluded. Draw timings are CPU submission, not GPU time. Lua heap and LÖVE tracked texture memory only; missing stats=-."}
     if (self.dropped or 0)>0 then lines[#lines+1]="Earlier waves omitted: "..self.dropped end
     for _,r in ipairs(self.rows) do lines[#lines+1]=rowText(r) end
     if self.current then lines[#lines+1]=rowText(self.current,p and g and snap(p,g) or self.current.start) end

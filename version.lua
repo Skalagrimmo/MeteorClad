@@ -1,1 +1,1 @@
-return "1.1.0-beta1"
+return "1.1.0-beta2"
