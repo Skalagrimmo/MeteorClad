@@ -66,7 +66,7 @@ local function loadInterfaceFont()
 end
 
 function love.load()
-    love.window.setTitle("MeteorClad - Hack'n'Slash RPG (Modular v0.6)")
+    love.window.setTitle("MeteorClad - Hack'n'Slash RPG (v0.7-dev)")
     Input.mobile = love.system.getOS() == "Android" or love.system.getOS() == "iOS"
     View.width, View.height = Config.arena.width, Config.arena.height
     if Input.mobile then
@@ -89,7 +89,7 @@ end
 function love.focus(focused)
     if not focused then
         Input:reset()
-        if Input.mobile and not Benchmark.open and Game.state == "playing" then
+        if Input.mobile and not Benchmark.open and not VectorLab.radialOpen and Game.state == "playing" then
             setPaused(true)
         end
     end
@@ -115,6 +115,7 @@ function love.keypressed(key)
     if paused then return end
     -- F6 always closes VectorLab modes before opening the benchmark panel.
     if key == "f6" then
+        Input:reset()
         if VectorLab.radialOpen then
             VectorLab:closeRadial()
         end
@@ -133,20 +134,20 @@ local function restartHit(x,y)
 end
 
 function love.mousepressed(x, y, button, istouch)
-    if istouch or Benchmark.open or VectorLab.radialOpen or paused then return end
+    if (istouch and Input.mobile) or Benchmark.open or VectorLab.radialOpen or paused then return end
     x,y = View:toWorld(x,y)
     if View:contains(x,y) then Game:mousepressed(x,y,button) end
 end
 
 function love.touchpressed(id, x, y, dx, dy, pressure)
-    if VectorLab.radialOpen then return end
+    if not Input.mobile or VectorLab.radialOpen then return end
     x,y = View:toWorld(x,y)
     if not View:contains(x,y) then return end
     if paused then
         if restartHit(x,y) then setPaused(false) end
         return
     end
-    if Benchmark:touchpressed(x,y) then
+    if (Benchmark.open or Game.state == "playing") and Benchmark:touchpressed(x,y) then
         Input:reset()
         if Benchmark.open and VectorLab.active then VectorLab:setActive(false) end
         return
