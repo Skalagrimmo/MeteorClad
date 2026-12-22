@@ -19,6 +19,7 @@ local Visual = require("visual")
 local CombatFX = require("combat_fx")
 local Menu = require("menu")
 local Skin = require("astral_ui")
+local Audio = require("audio")
 local Version = require("version")
 local paused = false
 local function setPaused(value)
@@ -85,6 +86,7 @@ function love.load()
     math.randomseed(os.time())
     Visual:load()
     CombatFX:load()
+    Audio:load()
     Menu:load()
     Game:reset()
     Game.state="menu"
@@ -94,10 +96,15 @@ local function menuAction(action)
     if action=="start" then Game:reset()
     elseif action=="settings" or action=="menu" then Game.state=action
     elseif action=="toggle" then Visual:toggle()
+    elseif action=="music_down" then Audio:adjust("music",-0.1)
+    elseif action=="music_up" then Audio:adjust("music",0.1)
+    elseif action=="sfx_down" then Audio:adjust("sfx",-0.1)
+    elseif action=="sfx_up" then Audio:adjust("sfx",0.1)
     elseif action=="benchmark" then
         Benchmark.returnToMenu=true
         Benchmark:openMobilePanel()
     elseif action=="quit" then love.event.quit() end
+    if action and action~="benchmark" and action~="quit" then Audio:emit(ctx,"select") end
     Input:reset()
 end
 
@@ -107,6 +114,7 @@ function love.resize(w,h)
 end
 
 function love.focus(focused)
+    Audio:setFocus(focused)
     if not focused then
         Input:reset()
         if Input.mobile and not Benchmark.open and not VectorLab.radialOpen and Game.state == "playing" then
@@ -120,12 +128,12 @@ function love.update(dt)
         Benchmark:update(dt)
     elseif VectorLab.radialOpen then
         -- The controlled radial test is stationary; pause the game simulation.
-        return
     elseif not paused then
         if Game.state == "playing" then CombatFX:update(dt) end
         Game:update(dt)
         if Game.state ~= "playing" then Input:reset() end
     end
+    Audio:update(dt,Game.state,Game.wave,paused or Benchmark.open or VectorLab.radialOpen)
 end
 
 function love.keypressed(key)

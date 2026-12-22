@@ -5,6 +5,9 @@
 build/
 dist/
 
+# Build-time generated original audio (reproduce with tools/synth_audio.py)
+/audio/
+
 # Системні файли Windows та редакторів
 Thumbs.db
 desktop.ini

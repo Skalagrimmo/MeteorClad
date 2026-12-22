@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y lua5.1 zip
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1 zip python3-numpy ffmpeg
       - name: Lua syntax and headless tests
         run: |
           for f in ./*.lua tests/*.lua; do luac5.1 -p "$f" || exit 1; done
@@ -20,8 +20,11 @@ jobs:
           lua5.1 tests/visual_smoke.lua
           lua5.1 tests/combat_fx_smoke.lua
           lua5.1 tests/astral_ui_smoke.lua
+          lua5.1 tests/audio_smoke.lua
+      - name: Generate original audio assets
+        run: /usr/bin/python3 tools/synth_audio.py --out audio
       - name: Build LOVE package
-        run: zip -r MeteorClad.love ./*.lua fonts
+        run: zip -r MeteorClad.love ./*.lua fonts audio
       - uses: actions/upload-artifact@v4
         with:
           name: MeteorClad-LOVE

@@ -6,6 +6,7 @@ local Input = require("input")
 local Arsenal = require("arsenal")
 local Visual = require("visual")
 local CombatFX = require("combat_fx")
+local Audio=require("audio")
 
 function Player:bind(gameCtx)
     ctx = gameCtx
@@ -81,6 +82,7 @@ function Player:takeDamage(amount)
     self.hp = self.hp - amount
     self.invulnTimer = 0.6
     CombatFX:emit(ctx,"hurt",self.x,self.y,self.radius+8)
+    Audio:emit(ctx,"hurt")
     if self.hp <= 0 then
         self.hp = 0
         ctx.game.state = "gameover"
@@ -99,6 +101,7 @@ function Player:dash()
     self.dashTimer = self.dashDuration
     self.dashCooldownTimer = self.dashCooldown
     self.dashDirX, self.dashDirY = dx, dy
+    Audio:emit(ctx,"dash")
 end
 
 function Player:attack(targetX, targetY)
@@ -107,6 +110,7 @@ function Player:attack(targetX, targetY)
     self.isAttacking = true
     self.attackAnimTimer = self.attackDuration
     self.attackAngle = math.atan2(targetY - self.y, targetX - self.x)
+    Audio:emit(ctx,"edge")
 
     ctx.enemies:checkMeleeHit(self.x, self.y, self.attackRange, self.attackAngle, self.attackArc, self.damage, 32)
     ctx.projectiles:tryDeflect(self.x, self.y, self.attackRange + 15, self.attackAngle, self.attackArc, self.deflectMult)
@@ -117,6 +121,7 @@ function Player:whirlwind()
     self.whirlwindTimer = self.whirlwindCooldown
     self.isWhirlwinding = true
     self.whirlwindAnimTimer = self.whirlwindDuration
+    Audio:emit(ctx,"halo")
 
     local dmg = math.floor(self.damage * self.whirlwindDamageMult)
     ctx.enemies:checkMeleeHit(self.x, self.y, self.whirlwindRange, 0, math.pi, dmg, 60)

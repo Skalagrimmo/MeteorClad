@@ -2,6 +2,7 @@
 local CircleBatch = require("circle_batch")
 local Visual = require("visual")
 local CombatFX = require("combat_fx")
+local Audio=require("audio")
 
 local Enemies = {
     list = {}
@@ -107,6 +108,7 @@ function Enemies:kill(index)
     end
     ctx.loot:spawnXP(e.x, e.y, e.xp)
     CombatFX:emit(ctx,"death",e.x,e.y,e.radius+8)
+    Audio:emit(ctx,"death")
     table.remove(self.list, index)
 end
 

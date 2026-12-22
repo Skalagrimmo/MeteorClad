@@ -5,6 +5,7 @@ local Loot = {
 
 local CircleBatch = require("circle_batch")
 local CombatFX = require("combat_fx")
+local Audio=require("audio")
 
 local ctx
 
@@ -43,6 +44,7 @@ function Loot:update(dt)
         if d <= Player.radius + orb.radius then
             Player.xp = Player.xp + orb.value
             CombatFX:emit(ctx,"pickup",orb.x,orb.y,14)
+            Audio:emit(ctx,"pickup")
             table.remove(self.orbs, i)
             if Player.xp >= Player.xpToNext then
                 ctx.game:triggerLevelUp()

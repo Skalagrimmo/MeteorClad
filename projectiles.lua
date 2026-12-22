@@ -1,5 +1,6 @@
 -- projectiles.lua
 local CombatFX=require("combat_fx")
+local Audio=require("audio")
 local Projectiles = {
     list = {}
 }
@@ -27,6 +28,8 @@ function Projectiles:spawn(x, y, angle, speed, damage, owner, splash, style)
         splash = splash,
         style = style
     })
+    local cue=owner~="player" and "enemy" or style=="orbit_needler" and "needler" or style=="nebula_bloom" and "bloom" or style=="false_eye" and "eye"
+    if cue then Audio:emit(ctx,cue) end
 end
 
 function Projectiles:tryDeflect(px, py, range, attackAngle, attackArc, damageMult)
@@ -44,6 +47,7 @@ function Projectiles:tryDeflect(px, py, range, attackAngle, attackArc, damageMul
                     p.radius = 8
                     p.reflected = true -- render style only
                     CombatFX:emit(ctx,"reflect",p.x,p.y,22)
+                    Audio:emit(ctx,"reflect")
 
                     local newAngle = (attackArc >= math.pi) and angleToProj or attackAngle
                     p.vx = math.cos(newAngle) * p.speed
@@ -91,10 +95,13 @@ function Projectiles:update(dt)
         if hit and p.owner=="player" then
             if p.style=="nebula_bloom" then
                 CombatFX:emit(ctx,"bloom",p.x,p.y,p.splash or 45)
+                Audio:emit(ctx,"bloom_hit")
             elseif p.reflected then
                 CombatFX:emit(ctx,"reflect",p.x,p.y,p.splash or 45)
+                Audio:emit(ctx,"impact")
             else
                 CombatFX:emit(ctx,"impact",p.x,p.y,12)
+                Audio:emit(ctx,"impact")
             end
         end
 

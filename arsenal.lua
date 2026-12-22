@@ -1,4 +1,5 @@
 local Weapons=require("weapons")
+local Audio=require("audio")
 local Arsenal={}
 local function target(p,enemies,range)
     local best,dist=nil,range*range
@@ -46,6 +47,7 @@ function Arsenal.update(p,ctx,dt)
                             end
                         end
                         p.gravityX,p.gravityY,p.gravityFX=cx,cy,0.28
+                        Audio:emit(ctx,"fang")
                     else
                         ctx.projectiles:spawn(p.x,p.y,math.atan2(e.y-p.y,e.x-p.x),w.speed,damage,"player",w.splash or 0,w.id)
                     end

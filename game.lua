@@ -12,6 +12,7 @@ local ctx
 local Reward = require("reward_pool")
 local Shop = require("shop")
 local CombatFX = require("combat_fx")
+local Audio=require("audio")
 
 function Game:bind(gameCtx)
     ctx = gameCtx
@@ -82,6 +83,7 @@ function Game:selectUpgrade(index)
     if choice then
         local Player = ctx.player
         choice.apply(Player)
+        Audio:emit(ctx,"select")
 
         local rankTable = choice.category == "mastery"
             and Player.masteryRanks
@@ -103,14 +105,16 @@ function Game:openReward()
     self.rewardOffers=Reward.roll(ctx.player)
     self.rerolled=false
     self.state="reward"
+    Audio:emit(ctx,"reward")
     ctx.projectiles:clear()
 end
 
 function Game:rerollReward()
-    if self.state~="reward" or self.rerolled or self.shards<10 then return false end
+    if self.state~="reward" or self.rerolled or self.shards<10 then Audio:emit(ctx,"reject"); return false end
     self.shards=self.shards-10
     self.rerolled=true
     self.rewardOffers=Reward.roll(ctx.player)
+    Audio:emit(ctx,"select")
     return true
 end
 
@@ -121,15 +125,20 @@ function Game:selectReward(index)
     self.shopOffers=Shop.roll(ctx.player,self.wave)
     self.shopRolls=0
     self.state="shop"
+    Audio:emit(ctx,"select")
     return true
 end
 
 function Game:buyShop(index)
-    return Shop.buy(self,ctx.player,index)
+    local ok=Shop.buy(self,ctx.player,index)
+    Audio:emit(ctx,ok and "buy" or "reject")
+    return ok
 end
 
 function Game:rerollShop()
-    return Shop.reroll(self,ctx.player)
+    local ok=Shop.reroll(self,ctx.player)
+    Audio:emit(ctx,ok and "select" or "reject")
+    return ok
 end
 
 function Game:leaveShop()
@@ -140,6 +149,7 @@ function Game:leaveShop()
     self.waveTimer=0
     self.state="playing"
     ctx.enemies:spawnWave(self.wave)
+    Audio:emit(ctx,"select")
     return true
 end
 

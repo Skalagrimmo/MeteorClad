@@ -1,6 +1,7 @@
 local V=require("visual")
 local S=require("astral_ui")
 local Version=require("version")
+local Audio=require("audio")
 local M={}
 local C=S.c
 function M:load() S:load() end
@@ -14,7 +15,12 @@ function M:draw(state)
     if state=="settings" then
         S.text("НАЛАШТУВАННЯ",190,120,420,55,26,C.text)
         S.button("Графіка: "..(V.detail and "стандартна" or "мінімальна"),250,235,300,64,C.cyan,true,true)
-        S.text("Мінімальний режим зберігає силуети, спрощує тло та бойові ефекти.",230,312,340,66,15,C.muted)
+        S.button("−",250,308,48,38,C.cyan,true,false)
+        S.text("МУЗИКА  "..math.floor(Audio.musicVolume*100+0.5).."%",302,308,196,38,15,C.text)
+        S.button("+",502,308,48,38,C.cyan,true,false)
+        S.button("−",250,352,48,38,C.violet,true,false)
+        S.text("ЕФЕКТИ  "..math.floor(Audio.sfxVolume*100+0.5).."%",302,352,196,38,15,C.text)
+        S.button("+",502,352,48,38,C.violet,true,false)
         S.button("НАЗАД",250,400,300,56,C.violet,true,false)
     else
         S.text("METEORCLAD",190,119,420,57,48,C.text)
@@ -31,6 +37,11 @@ function M:action(state,x,y)
     if x<250 or x>550 then return end
     if state=="settings" then
         if y>=235 and y<=299 then return "toggle" end
+        if y>=308 and y<=346 then
+            if x<=298 then return "music_down" elseif x>=502 then return "music_up" end
+        elseif y>=352 and y<=390 then
+            if x<=298 then return "sfx_down" elseif x>=502 then return "sfx_up" end
+        end
         if y>=400 and y<=456 then return "menu" end
     else
         if y>=220 and y<=280 then return "start" end
