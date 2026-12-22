@@ -1,1 +1,1 @@
-return "1.1.0-alpha2"
+return "1.1.0-alpha3"

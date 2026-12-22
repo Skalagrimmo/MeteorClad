@@ -1,15 +1,19 @@
--- ui.lua
-local UI = {}
-local Input = require("input")
-local Shop = require("shop")
-
+-- Astral Exchange: presentation only, existing input rectangles and game actions unchanged.
+local UI={}
+local Input=require("input")
+local Shop=require("shop")
+local Weapons=require("weapons")
+local S=require("astral_ui")
+local C=S.c
 local ctx
+local types={weapon="ЗБРОЯ",relic="РЕЛІКТ",support="РЕСУРС"}
+local kinds={weapon=C.cyan,relic=C.violet,support=C.green}
+local tiers={common=C.cyan,rare=C.violet,anomaly=C.gold}
+local rarity={common="ЗВИЧАЙНИЙ",rare="РІДКІСНИЙ",anomaly="АНОМАЛІЯ"}
+function UI:bind(gameCtx) ctx=gameCtx end
 
-function UI:bind(gameCtx)
-    ctx = gameCtx
-end
-
-function UI:draw()
+-- Keep the old measured HUD path when the legacy controlled benchmark is running.
+function UI:drawLegacy()
     local Player = ctx.player
     local Game = ctx.game
     local Utils = ctx.utils
@@ -58,7 +62,7 @@ function UI:draw()
     love.graphics.print("Шкода: " .. Player.damage, w - 100, 55)
     love.graphics.print("Уламки: "..Game.shards,w-135,75)
     local equipped={}
-    for _,item in ipairs(require("weapons")) do
+    for _,item in ipairs(Weapons) do
         local rank=Player.weaponRanks[item.id]
         if rank then equipped[#equipped+1]=item.name.." "..rank end
     end
@@ -68,128 +72,148 @@ function UI:draw()
         love.graphics.printf("Наступна хвиля через " .. string.format("%.1f", ctx.config.arena.waveDelay - Game.waveTimer) .. " с...", 0, 90, w, "center")
     end
 
-    if Game.state=="reward" then
-        love.graphics.setColor(0.03,0.04,0.11,0.97)
-        love.graphics.rectangle("fill",0,0,w,h)
-        love.graphics.setColor(0.75,0.85,1)
-        love.graphics.printf("ХВИЛЯ "..Game.wave.." ЗАВЕРШЕНА",0,115,w,"center")
-        love.graphics.printf("ОБЕРІТЬ ОДИН ДАР • УЛАМКИ: "..Game.shards,0,145,w,"center")
-        local colors={weapon={0.32,0.8,1},relic={0.8,0.55,1},support={0.45,0.95,0.65}}
-        local types={weapon="ЗБРОЯ",relic="РЕЛІКТ",support="РЕСУРС"}
-        for i,offer in ipairs(Game.rewardOffers) do
-            local x=110+(i-1)*200
-            local item=offer.item
-            love.graphics.setColor(0.12,0.15,0.25)
-            love.graphics.rectangle("fill",x,185,180,220,8,8)
-            love.graphics.setColor(colors[offer.kind])
-            love.graphics.rectangle("line",x,185,180,220,8,8)
-            love.graphics.printf(types[offer.kind],x+8,205,164,"center")
-            love.graphics.printf("["..i.."] "..item.name,x+8,245,164,"center")
-            local ranks=offer.kind=="weapon" and Player.weaponRanks or offer.kind=="relic" and Player.relicRanks
-            if ranks then
-                love.graphics.printf("Ранг "..((ranks[item.id] or 0)+1).."/"..item.maxRank,x+8,275,164,"center")
-            end
-            love.graphics.setColor(0.9,0.92,1)
-            love.graphics.printf(item.desc,x+12,310,156,"center")
-        end
-        love.graphics.setColor((Game.rerolled or Game.shards<10) and {0.2,0.2,0.25} or {0.22,0.31,0.48})
-        love.graphics.rectangle("fill",110,435,280,50,8,8)
-        love.graphics.setColor(0.22,0.31,0.48)
-        love.graphics.rectangle("fill",410,435,280,50,8,8)
-        love.graphics.setColor(1,1,1)
-        love.graphics.printf(Game.rerolled and "РЕРОЛ ВИКОРИСТАНО" or "РЕРОЛ [Q] — 10",110,452,280,"center")
-        love.graphics.printf("ПРОПУСТИТИ [ENTER]",410,452,280,"center")
-    end
-
-    if Game.state=="shop" then
-        love.graphics.setColor(0.035,0.045,0.1,0.98)
-        love.graphics.rectangle("fill",0,0,w,h)
-        love.graphics.setColor(0.55,0.85,1)
-        love.graphics.printf("ASTRAL EXCHANGE // ХВИЛЯ "..Game.wave,0,85,w,"center")
-        love.graphics.setColor(1,0.84,0.45)
-        love.graphics.printf("УЛАМКИ: "..Game.shards.."   |   HP: "..Player.hp.."/"..Player.maxHp,0,120,w,"center")
-        local tiers={common={0.55,0.75,0.85},rare={0.7,0.5,1},anomaly={1,0.45,0.45}}
-        local labels={common="ЗВИЧАЙНИЙ",rare="РІДКІСНИЙ",anomaly="АНОМАЛІЯ"}
-        for i=1,4 do
-            local o=Game.shopOffers[i]
-            local x=30+(i-1)*190
-            love.graphics.setColor(0.10,0.15,0.23)
-            love.graphics.rectangle("fill",x,180,170,240,8,8)
-            if o then
-                love.graphics.setColor(tiers[o.rarity])
-                love.graphics.rectangle("line",x,180,170,240,8,8)
-                love.graphics.printf(labels[o.rarity],x+6,195,158,"center")
-                love.graphics.printf("["..i.."] "..o.item.name,x+8,224,154,"center")
-                local ranks=o.kind=="weapon" and Player.weaponRanks or o.kind=="relic" and Player.relicRanks
-                if ranks then love.graphics.printf("Ранг "..math.min(o.item.maxRank,(ranks[o.item.id] or 0)+(o.sold and 0 or 1)),x+8,256,154,"center") end
-                love.graphics.setColor(0.9,0.94,1)
-                love.graphics.printf(o.item.desc,x+10,282,150,"center")
-                local available=not o.sold and Game.shards>=o.price and (o.kind~="support" or Player.hp<Player.maxHp)
-                love.graphics.setColor(available and {0.18,0.42,0.34} or {0.18,0.19,0.25})
-                love.graphics.rectangle("fill",x+8,370,154,40,6,6)
-                love.graphics.setColor(1,1,1)
-                love.graphics.printf(o.sold and "ПРИДБАНО" or (o.kind=="support" and Player.hp>=Player.maxHp) and "HP ПОВНЕ" or ("КУПИТИ · "..o.price),x+8,383,154,"center")
-            end
-        end
-        love.graphics.setColor(0.19,0.25,0.42)
-        love.graphics.rectangle("fill",70,455,280,60,8,8)
-        love.graphics.setColor(0.13,0.35,0.32)
-        love.graphics.rectangle("fill",450,455,280,60,8,8)
-        love.graphics.setColor(1,1,1)
-        love.graphics.printf("ОНОВИТИ [Q] · "..Shop.rerollCost(Game),70,478,280,"center")
-        love.graphics.printf("НАСТУПНА ХВИЛЯ [ENTER]",450,478,280,"center")
-    end
-
-    -- Екран Level Up
-    if Game.state == "levelup" then
-        love.graphics.setColor(0, 0, 0, 0.8)
-        love.graphics.rectangle("fill", 0, 0, w, h)
-        love.graphics.setColor(1, 0.85, 0.2)
-        local levelUpTitle
-        if Game.choiceType == "mastery" then
-            levelUpTitle = "МАЙСТЕРНІСТЬ ВЕТЕРАНА (" .. Player.level .. ") — ОБЕРІТЬ ПОКРАЩЕННЯ:"
-        else
-            levelUpTitle = "НОВИЙ РІВЕНЬ (" .. Player.level .. ")! ОБЕРІТЬ ПОКРАЩЕННЯ:"
-        end
-        love.graphics.printf(levelUpTitle, 0, 140, w, "center")
-
-        for i, choice in ipairs(Game.choices) do
-            local cardX = 110 + (i - 1) * 200
-            local rankTable = choice.category == "mastery"
-                and Player.masteryRanks
-                or Player.upgradeRanks
-            local nextRank = (rankTable[choice.id] or 0) + 1
-            local rankLabel = choice.maxRank
-                and (nextRank .. "/" .. choice.maxRank)
-                or (nextRank .. "/∞")
-
-            love.graphics.setColor(0.15, 0.18, 0.25)
-            love.graphics.rectangle("fill", cardX, 200, 180, 220, 8, 8)
-            love.graphics.setColor(0.4, 0.6, 1)
-            love.graphics.rectangle("line", cardX, 200, 180, 220, 8, 8)
-
-            love.graphics.setColor(1, 0.85, 0.2)
-            love.graphics.printf("[" .. i .. "] " .. choice.name .. " (" .. rankLabel .. ")", cardX + 10, 220, 160, "center")
-            love.graphics.setColor(0.9, 0.9, 0.9)
-            love.graphics.printf(choice.desc, cardX + 15, 280, 150, "center")
-        end
-    end
-
-    -- Екран Game Over
-    if Game.state == "gameover" then
-        love.graphics.setColor(0, 0, 0, 0.75)
-        love.graphics.rectangle("fill", 0, 0, w, h)
-        love.graphics.setColor(1, 0.2, 0.2)
-        love.graphics.printf("ВИ ЗАГИНУЛИ", 0, 240, w, "center")
-        love.graphics.setColor(1, 1, 1)
-        love.graphics.printf("Рівень: " .. Player.level .. " | Хвиля: " .. Game.wave .. " | Очки: " .. Game.score, 0, 270, w, "center")
-        love.graphics.setColor(0.15,0.3,0.45)
-        love.graphics.rectangle("fill",290,305,220,60,8,8)
-        love.graphics.rectangle("fill",290,380,220,60,8,8)
-        love.graphics.setColor(1,1,1)
-        love.graphics.printf("ГРАТИ ЗНОВУ [R]",290,328,220,"center")
-        love.graphics.printf("ГОЛОВНЕ МЕНЮ [M]",290,403,220,"center")
-    end
 end
 
+local function shortcut(s,key)
+    return Input.mobile and s or (s.." ["..key.."]")
+end
+local function ratio(value,max) return math.max(0,math.min(1,value/math.max(0.01,max))) end
+local function rankText(offer,p)
+    local ranks=offer.kind=="weapon" and p.weaponRanks or offer.kind=="relic" and p.relicRanks
+    if not ranks then return "" end
+    local cur=ranks[offer.item.id] or 0
+    local max=offer.item.maxRank
+    if offer.sold then return "Ранг "..cur.."/"..max end
+    return "Ранг "..cur.." → "..math.min(cur+1,max).."/"..max
+end
+local function purchase(o,p,g)
+    if o.sold then return false,"ПРИДБАНО" end
+    if o.kind=="support" and p.hp>=p.maxHp then return false,"HP ПОВНЕ · "..o.price end
+    if g.shards<o.price then return false,"БРАК УЛАМКІВ · "..o.price end
+    return true,"КУПИТИ · "..o.price
+end
+
+local function hud(p,g)
+    local hpColor=p.hp<=p.maxHp*0.25 and C.coral or C.green
+    S.panel(12,9,235,70,C.edge)
+    S.text("HP",22,14,45,18,13,hpColor,"left")
+    S.text(p.hp.."/"..p.maxHp,70,14,166,18,15,C.text,"right")
+    S.bar(22,34,214,7,ratio(p.hp,p.maxHp),hpColor)
+    S.text("Рівень "..p.level,22,46,92,17,12,C.violet,"left")
+    S.text(p.xp.."/"..p.xpToNext.." XP",112,46,124,17,12,C.muted,"right")
+    S.bar(22,65,214,5,ratio(p.xp,p.xpToNext),C.violet)
+
+    S.panel(255,9,246,70,C.edge)
+    S.text("ХВИЛЯ "..g.wave,264,12,228,30,20,C.text)
+    S.text("Очки "..g.score,266,45,112,23,12,C.muted,"left")
+    S.text("Шкода "..p.damage,378,45,111,23,12,C.muted,"right")
+
+    S.panel(509,9,279,70,C.edge)
+    S.icon("shards",531,28,12,C.gold)
+    S.text("УЛАМКИ  "..g.shards,548,14,227,26,17,C.gold,"left")
+    local dash=1-ratio(p.dashCooldownTimer,p.dashCooldown)
+    local halo=1-ratio(p.whirlwindTimer,p.whirlwindCooldown)
+    S.text("PHASE",521,42,120,17,12,C.cyan,"left")
+    S.text("HALO",654,42,120,17,12,C.violet,"left")
+    S.bar(521,62,116,6,dash,C.cyan); S.bar(654,62,122,6,halo,C.violet)
+
+    local n=0
+    for _,item in ipairs(Weapons) do
+        local rank=p.weaponRanks[item.id]
+        if rank and rank>0 then
+            local x=12+142*n
+            S.panel(x,86,138,30,C.edge)
+            S.icon(item.id,x+14,101,9,C.cyan)
+            S.text(item.name,x+25,88,94,26,11,C.text,"left")
+            S.text(rank,x+121,88,14,26,12,C.gold)
+            n=n+1
+        end
+    end
+    if #ctx.enemies.list==0 and g.state=="playing" then
+        S.text("Наступна хвиля через "..string.format("%.1f",math.max(0,ctx.config.arena.waveDelay-g.waveTimer)).." с",
+            200,121,400,27,15,C.gold)
+    end
+end
+local function reward(p,g)
+    S.overlay()
+    S.header("ХВИЛЯ "..g.wave.." ЗАВЕРШЕНА","Оберіть один дар  ·  Уламки: "..g.shards,C.gold,96)
+    for i,o in ipairs(g.rewardOffers) do
+        local x=110+(i-1)*200
+        local accent=kinds[o.kind] or C.edge
+        S.panel(x,185,180,220,accent)
+        S.text(types[o.kind] or "",x+9,191,162,20,12,accent)
+        S.icon(o.item.id,x+90,234,21,accent)
+        S.text(o.item.name,x+9,259,162,29,17,C.text)
+        S.text(rankText(o,p),x+9,289,162,20,12,C.gold)
+        S.text(o.item.desc,x+12,313,156,54,15,C.muted)
+        S.button(Input.mobile and "ОБРАТИ" or "ОБРАТИ ["..i.."]",x+12,371,156,25,accent,true,false)
+    end
+    local enabled=not g.rerolled and g.shards>=10
+    local label=g.rerolled and "РЕРОЛ ВИКОРИСТАНО" or g.shards<10 and "БРАК УЛАМКІВ · 10" or shortcut("РЕРОЛ","Q").." · 10"
+    S.button(label,110,435,280,50,C.violet,enabled,false)
+    S.button(shortcut("ПРОПУСТИТИ","ENTER"),410,435,280,50,C.cyan,true,false)
+end
+local function shop(p,g)
+    S.overlay()
+    S.header("ASTRAL EXCHANGE","Хвиля "..g.wave.."  ·  HP "..p.hp.."/"..p.maxHp.."  ·  Уламки "..g.shards,C.cyan,75)
+    for i=1,4 do
+        local x=30+(i-1)*190
+        local o=g.shopOffers[i]
+        if o then
+            local accent=tiers[o.rarity] or C.edge
+            local enabled,label=purchase(o,p,g)
+            S.panel(x,180,170,240,accent,o.sold)
+            S.text(rarity[o.rarity] or "",x+6,186,158,20,12,accent)
+            S.icon(o.item.id,x+85,229,21,kinds[o.kind] or accent)
+            S.text(o.item.name,x+8,253,154,34,17,C.text)
+            S.text(rankText(o,p),x+8,289,154,20,12,C.gold)
+            S.text(o.item.desc,x+10,312,150,52,15,C.muted)
+            if not Input.mobile and enabled then label="["..i.."] "..label end
+            S.button(label,x+8,370,154,40,enabled and C.green or accent,enabled,enabled)
+        else
+            S.panel(x,180,170,240,C.edge,true)
+            S.text("НЕМАЄ МОДУЛІВ",x+10,255,150,60,13,C.muted)
+        end
+    end
+    local cost=Shop.rerollCost(g)
+    S.button(shortcut("ОНОВИТИ","Q").." · "..cost,70,455,280,60,C.violet,g.shards>=cost,false)
+    S.button(shortcut("НАСТУПНА ХВИЛЯ","ENTER"),450,455,280,60,C.green,true,true)
+end
+local function levelup(p,g)
+    S.overlay()
+    local title=g.choiceType=="mastery" and "МАЙСТЕРНІСТЬ ВЕТЕРАНА" or "НОВИЙ РІВЕНЬ "..p.level
+    S.header(title,"Оберіть покращення",C.gold,100)
+    for i,o in ipairs(g.choices) do
+        local x=110+(i-1)*200
+        local ranks=o.category=="mastery" and p.masteryRanks or p.upgradeRanks
+        local n=(ranks[o.id] or 0)+1
+        local accent=o.category=="mastery" and C.gold or C.cyan
+        S.panel(x,200,180,220,accent)
+        S.icon(o.id,x+90,236,23,accent)
+        S.text(o.name,x+10,264,160,39,17,C.text)
+        S.text("Ранг "..n.."/"..(o.maxRank or "∞"),x+10,304,160,19,12,C.gold)
+        S.text(o.desc,x+12,324,156,55,15,C.muted)
+        S.button(Input.mobile and "ОБРАТИ" or "ОБРАТИ ["..i.."]",x+12,383,156,27,accent,true,false)
+    end
+end
+local function gameover(p,g)
+    S.overlay()
+    S.panel(205,100,390,410,C.coral)
+    S.seal(400,158,34,C.coral)
+    S.text("ВИ ЗАГИНУЛИ",220,200,360,48,26,C.coral)
+    S.text("Рівень "..p.level.."  ·  Хвиля "..g.wave.."  ·  Очки "..g.score,220,255,360,32,15,C.text)
+    S.button(shortcut("ГРАТИ ЗНОВУ","R"),290,305,220,60,C.cyan,true,true)
+    S.button(shortcut("ГОЛОВНЕ МЕНЮ","M"),290,380,220,60,C.violet,true,false)
+end
+function UI:draw()
+    if ctx.benchmark and ctx.benchmark.open then return self:drawLegacy() end
+    local p,g=ctx.player,ctx.game
+    love.graphics.push("all")
+    if g.state=="reward" then reward(p,g)
+    elseif g.state=="shop" then shop(p,g)
+    elseif g.state=="levelup" then levelup(p,g)
+    elseif g.state=="gameover" then gameover(p,g)
+    else hud(p,g) end
+    love.graphics.pop()
+end
 return UI

@@ -1,5 +1,6 @@
 -- Unified keyboard and multitouch input. All positions are logical arena coordinates.
 local View = require("viewport")
+local Skin = require("astral_ui")
 local Input = { mobile = false, moveX = 0, moveY = 0, faceX = 1, faceY = 0 }
 local controls = {
     move = {x = 110, y = 475, r = 76},
@@ -122,31 +123,43 @@ function Input:released(id,x,y,player,enemies,playing)
     end
 end
 
-local function drawButton(c,label,ready)
-    love.graphics.setColor(0.12,0.22,0.34,0.78)
-    love.graphics.circle("fill",c.x,c.y,c.r)
-    love.graphics.setColor(0.55,0.78,1,0.9)
-    love.graphics.circle("line",c.x,c.y,c.r)
-    if ready then
-        love.graphics.setColor(0.3,0.85,0.65,0.9)
-        love.graphics.arc("line","open",c.x,c.y,c.r-4,-math.pi/2,-math.pi/2+2*math.pi*math.max(0,math.min(1,ready)))
+-- Draw-only redesign: controls and hit tests above are unchanged.
+local function drawButton(c,label,ready,accent)
+    local g=love.graphics
+    local C=Skin.c
+    Skin.color(C.inset,0.69); g.circle("fill",c.x,c.y,c.r)
+    Skin.color(accent,0.65); g.setLineWidth(1.5); g.circle("line",c.x,c.y,c.r)
+    Skin.color(accent,0.25); g.circle("line",c.x,c.y,c.r-6)
+    if ready~=nil then
+        local a=math.max(0,math.min(1,ready))
+        Skin.color(accent,0.95); g.setLineWidth(3)
+        if a>=0.999 then g.circle("line",c.x,c.y,c.r-4)
+        elseif a>0 then g.arc("line","open",c.x,c.y,c.r-4,-math.pi/2,-math.pi/2+2*math.pi*a,32) end
     end
-    love.graphics.setColor(1,1,1)
-    love.graphics.printf(label,c.x-c.r,c.y-7,2*c.r,"center")
+    Skin.text(label,c.x-c.r+3,c.y-12,2*c.r-6,24,15,C.text)
 end
 
 function Input:draw(p)
-    love.graphics.push("all")
+    local g=love.graphics
+    local C=Skin.c
+    g.push("all")
     local c=controls.move
-    love.graphics.setColor(0.15,0.26,0.4,0.5)
-    love.graphics.circle("fill",c.x,c.y,c.r)
-    love.graphics.setColor(0.55,0.78,1,0.75)
-    love.graphics.circle("line",c.x,c.y,c.r)
-    love.graphics.circle("fill",c.x+self.moveX*c.r*0.7,c.y+self.moveY*c.r*0.7,27)
-    drawButton(controls.attack,"УДАР",1-p.attackTimer/math.max(0.01,p.attackCooldown))
-    drawButton(controls.dash,"PHASE",1-p.dashCooldownTimer/math.max(0.01,p.dashCooldown))
-    drawButton(controls.whirl,"HALO",1-p.whirlwindTimer/math.max(0.01,p.whirlwindCooldown))
-    drawButton(controls.pause,"II")
+    Skin.color(C.inset,0.56); g.circle("fill",c.x,c.y,c.r)
+    Skin.color(C.cyan,0.40); g.setLineWidth(1.5); g.circle("line",c.x,c.y,c.r)
+    g.circle("line",c.x,c.y,c.r*0.70)
+    for i=0,3 do
+        local a=i*math.pi/2
+        local dx,dy=math.cos(a),math.sin(a)
+        g.line(c.x+dx*(c.r-12),c.y+dy*(c.r-12),c.x+dx*(c.r-3),c.y+dy*(c.r-3))
+    end
+    local x,y=c.x+self.moveX*c.r*0.7,c.y+self.moveY*c.r*0.7
+    Skin.color(C.panel,0.9); g.circle("fill",x,y,27)
+    Skin.color(C.cyan,0.75); g.circle("line",x,y,27)
+    Skin.color(C.gold,0.65); g.circle("fill",x,y,7)
+    drawButton(controls.attack,"УДАР",1-p.attackTimer/math.max(0.01,p.attackCooldown),C.cyan)
+    drawButton(controls.dash,"PHASE",1-p.dashCooldownTimer/math.max(0.01,p.dashCooldown),C.cyan)
+    drawButton(controls.whirl,"HALO",1-p.whirlwindTimer/math.max(0.01,p.whirlwindCooldown),C.violet)
+    drawButton(controls.pause,"II",nil,C.gold)
     if self.attackId ~= nil and self.aimX then
         love.graphics.setColor(1,0.85,0.4,0.9)
         love.graphics.setLineWidth(3)

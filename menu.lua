@@ -1,42 +1,30 @@
 local V=require("visual")
+local S=require("astral_ui")
 local Version=require("version")
 local M={}
-local font,small
-local function button(label,x,y,w,h)
-    love.graphics.setColor(0.10,0.17,0.28,0.95)
-    love.graphics.rectangle("fill",x,y,w,h,8,8)
-    love.graphics.setColor(0.35,0.64,0.86)
-    love.graphics.rectangle("line",x,y,w,h,8,8)
-    love.graphics.setColor(0.92,0.96,1)
-    love.graphics.printf(label,x,y+(h-love.graphics.getFont():getHeight())/2,w,"center")
-end
-function M:load()
-    small=love.graphics.getFont()
-    local ok,f=pcall(love.graphics.newFont,"fonts/NotoSans-Regular.ttf",36)
-    font=ok and f or small
-end
+local C=S.c
+function M:load() S:load() end
 function M:draw(state)
     local g=love.graphics
     g.push("all")
     V:background()
-    g.setColor(0.02,0.035,0.08,0.76); g.rectangle("fill",150,65,500,470,14,14)
-    g.setColor(0.35,0.72,0.95); g.rectangle("line",150,65,500,470,14,14)
-    g.setFont(font or g.getFont())
-    g.setColor(0.8,0.91,1)
-    g.printf(state=="settings" and "НАЛАШТУВАННЯ" or "METEORCLAD",0,120,800,"center")
-    if small then g.setFont(small) end
+    S.color(C.bg,0.50); g.rectangle("fill",0,0,800,600)
+    S.panel(182,34,436,524,C.violet)
+    S.seal(400,85,34,C.cyan)
     if state=="settings" then
-        button("Графіка: "..(V.detail and "стандартна" or "мінімальна"),250,235,300,64)
-        g.setColor(0.65,0.8,0.92)
-        g.printf("Мінімальний режим зберігає прості форми і вимикає декорації.",220,320,360,"center")
-        button("НАЗАД",250,400,300,56)
+        S.text("НАЛАШТУВАННЯ",190,120,420,55,26,C.text)
+        S.button("Графіка: "..(V.detail and "стандартна" or "мінімальна"),250,235,300,64,C.cyan,true,true)
+        S.text("Мінімальний режим зберігає силуети, спрощує тло та бойові ефекти.",230,312,340,66,15,C.muted)
+        S.button("НАЗАД",250,400,300,56,C.violet,true,false)
     else
-        g.setColor(0.6,0.75,0.9); g.printf("ASTRAL EXCHANGE // "..Version,0,178,800,"center")
-        button("НОВИЙ ЗАБІГ",250,220,300,60)
-        button("НАЛАШТУВАННЯ",250,294,300,60)
-        button("ТЕСТ ПРОДУКТИВНОСТІ",250,368,300,60)
-        button("ВИХІД",250,442,300,50)
+        S.text("METEORCLAD",190,119,420,57,48,C.text)
+        S.text("ASTRAL EXCHANGE",190,175,420,27,17,C.gold)
+        S.button("НОВИЙ ЗАБІГ",250,220,300,60,C.cyan,true,true)
+        S.button("НАЛАШТУВАННЯ",250,294,300,60,C.violet,true,false)
+        S.button("ТЕСТ ПРОДУКТИВНОСТІ",250,368,300,60,C.gold,true,false)
+        S.button("ВИХІД",250,442,300,50,C.edge,true,false)
     end
+    S.text("v"..Version,200,514,400,25,12,C.muted)
     g.pop()
 end
 function M:action(state,x,y)
