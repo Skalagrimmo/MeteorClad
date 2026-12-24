@@ -343,6 +343,6 @@ function love.draw()
     View:endDraw()
     if clock then
         Perf.record(sample,"draw",clock()-drawStart)
-        Perf.drawStats(sample,love.graphics)
+        Perf.drawStats(sample,love.graphics,UI)
     end
 end

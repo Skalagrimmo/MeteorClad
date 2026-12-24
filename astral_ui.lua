@@ -25,11 +25,10 @@ local function color(c,a)
     love.graphics.setColor(c[1],c[2],c[3],a or 1)
 end
 S.color=color
-function S.text(str,x,y,w,h,size,c,align)
+function S.layoutText(str,w,h,size)
     local g=love.graphics
     str=tostring(str)
-    local old=g.getFont()
-    local best=old
+    local best=g.getFont()
     local lines=1
     -- Bounded text boxes, shrink only as needed for the longest localized labels.
     for _,n in ipairs(sizes) do
@@ -40,11 +39,18 @@ function S.text(str,x,y,w,h,size,c,align)
             if lines*best:getHeight()<=h then break end
         end
     end
+    return best,lines*best:getHeight()
+end
+function S.text(str,x,y,w,h,size,c,align)
+    local g=love.graphics
+    str=tostring(str)
+    local old=g.getFont()
+    local best,height=S.layoutText(str,w,h,size)
     g.setFont(best)
     color(c or C.text)
-    g.printf(str,x,y+math.max(0,(h-lines*best:getHeight())*0.5),w,align or "center")
+    g.printf(str,x,y+math.max(0,(h-height)*0.5),w,align or "center")
     g.setFont(old)
-    return lines*best:getHeight()
+    return height
 end
 function S.chamfer(x,y,w,h,k)
     return {x+k,y,x+w-k,y,x+w,y+k,x+w,y+h-k,x+w-k,y+h,x+k,y+h,x,y+h-k,x,y+k}

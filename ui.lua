@@ -4,6 +4,7 @@ local Input=require("input")
 local Shop=require("shop")
 local Weapons=require("weapons")
 local S=require("astral_ui")
+local Hud=require("hud_cache")
 local Balance=require("balance_log")
 local C=S.c
 local ctx
@@ -94,30 +95,15 @@ local function purchase(o,p,g)
     return true,"КУПИТИ · "..o.price
 end
 
-local function hud(p,g)
-    local hpColor=p.hp<=p.maxHp*0.25 and C.coral or C.green
+-- Layout and appearance are shared with the immediate fallback.
+-- This layer is independent of HP/XP/score/cooldowns and only changes with gear.
+local function hudStatic(p)
     S.panel(12,9,235,70,C.edge)
-    S.text("HP",22,14,45,18,13,hpColor,"left")
-    S.text(p.hp.."/"..p.maxHp,70,14,166,18,15,C.text,"right")
-    S.bar(22,34,214,7,ratio(p.hp,p.maxHp),hpColor)
-    S.text("Рівень "..p.level,22,46,92,17,12,C.violet,"left")
-    S.text(p.xp.."/"..p.xpToNext.." XP",112,46,124,17,12,C.muted,"right")
-    S.bar(22,65,214,5,ratio(p.xp,p.xpToNext),C.violet)
-
     S.panel(255,9,246,70,C.edge)
-    S.text("ХВИЛЯ "..g.wave,264,12,228,30,20,C.text)
-    S.text("Очки "..g.score,266,45,112,23,12,C.muted,"left")
-    S.text("Шкода "..p.damage,378,45,111,23,12,C.muted,"right")
-
     S.panel(509,9,279,70,C.edge)
     S.icon("shards",531,28,12,C.gold)
-    S.text("УЛАМКИ  "..g.shards,548,14,227,26,17,C.gold,"left")
-    local dash=1-ratio(p.dashCooldownTimer,p.dashCooldown)
-    local halo=1-ratio(p.whirlwindTimer,p.whirlwindCooldown)
     S.text("PHASE",521,42,120,17,12,C.cyan,"left")
     S.text("HALO",654,42,120,17,12,C.violet,"left")
-    S.bar(521,62,116,6,dash,C.cyan); S.bar(654,62,122,6,halo,C.violet)
-
     local n=0
     for _,item in ipairs(Weapons) do
         local rank=p.weaponRanks[item.id]
@@ -130,10 +116,31 @@ local function hud(p,g)
             n=n+1
         end
     end
+end
+local function hud(p,g)
+    Hud:beginFrame()
+    UI.hudCanvas=Hud:static(p,Weapons,hudStatic)
+    if not UI.hudCanvas then hudStatic(p) end
+
+    local hpColor=p.hp<=p.maxHp*0.25 and C.coral or C.green
+    Hud:text("hpLabel","HP",22,14,45,18,13,hpColor,"left")
+    Hud:text("hp",p.hp.."/"..p.maxHp,70,14,166,18,15,C.text,"right")
+    S.bar(22,34,214,7,ratio(p.hp,p.maxHp),hpColor)
+    Hud:text("level","Рівень "..p.level,22,46,92,17,12,C.violet,"left")
+    Hud:text("xp",p.xp.."/"..p.xpToNext.." XP",112,46,124,17,12,C.muted,"right")
+    S.bar(22,65,214,5,ratio(p.xp,p.xpToNext),C.violet)
+    Hud:text("wave","ХВИЛЯ "..g.wave,264,12,228,30,20,C.text)
+    Hud:text("score","Очки "..g.score,266,45,112,23,12,C.muted,"left")
+    Hud:text("damage","Шкода "..p.damage,378,45,111,23,12,C.muted,"right")
+    Hud:text("shards","УЛАМКИ  "..g.shards,548,14,227,26,17,C.gold,"left")
+    local dash=1-ratio(p.dashCooldownTimer,p.dashCooldown)
+    local halo=1-ratio(p.whirlwindTimer,p.whirlwindCooldown)
+    S.bar(521,62,116,6,dash,C.cyan); S.bar(654,62,122,6,halo,C.violet)
     if #ctx.enemies.list==0 and g.state=="playing" then
-        S.text("Наступна хвиля через "..string.format("%.1f",math.max(0,ctx.config.arena.waveDelay-g.waveTimer)).." с",
+        Hud:text("countdown","Наступна хвиля через "..string.format("%.1f",math.max(0,ctx.config.arena.waveDelay-g.waveTimer)).." с",
             200,121,400,27,15,C.gold)
     end
+    UI.hudText=Hud.textTotal>0 and Hud.textCached==Hud.textTotal
 end
 local function reward(p,g)
     S.overlay()
@@ -208,6 +215,7 @@ local function gameover(p,g)
     S.button(Balance:label(),290,450,220,42,C.gold,Balance:hasReport(),false)
 end
 function UI:draw()
+    self.hudCanvas,self.hudText=nil,nil
     if ctx.benchmark and ctx.benchmark.open then return self:drawLegacy() end
     local p,g=ctx.player,ctx.game
     love.graphics.push("all")

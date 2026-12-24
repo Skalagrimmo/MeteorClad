@@ -5,7 +5,7 @@ local function stat() return {n=0,sum=0,max=0} end
 function P.new()
     local r={timing={},slow33=0,slow50=0,slow100=0,maxDt=0,
         heap=stat(),texture=stat(),drawcalls=stat(),batched=stat(),
-        switches=stat(),objects={enemies=0,projectiles=0,loot=0,particles=0,rings=0}}
+        switches=stat(),hudCanvas=0,hudText=0,hudTotal=0,objects={enemies=0,projectiles=0,loot=0,particles=0,rings=0}}
     for _,key in ipairs(keys) do r.timing[key]=stat() end
     return r
 end
@@ -42,7 +42,12 @@ function P.updateSample(r,ctx,fx,total,game,fxTime,audio)
     o.particles=math.max(o.particles,live(fx.particles))
     o.rings=math.max(o.rings,live(fx.rings))
 end
-function P.drawStats(r,g)
+function P.drawStats(r,g,ui)
+    if ui and ui.hudCanvas~=nil then
+        r.hudTotal=r.hudTotal+1
+        if ui.hudCanvas then r.hudCanvas=r.hudCanvas+1 end
+        if ui.hudText then r.hudText=r.hudText+1 end
+    end
     if not g or not g.getStats then return end
     -- A fresh small stats table only on sampled frames. No flush/readback.
     local ok,s=pcall(g.getStats)
@@ -65,7 +70,8 @@ function P.lines(r)
         "  cpuMs avg/peak update="..avgMax(t.update).." game="..avgMax(t.game).." fxUpdate="..avgMax(t.fx_update).." audioUpdate="..avgMax(t.audio).." draw="..avgMax(t.draw),
         "  drawCpuMs avg/peak background="..avgMax(t.background).." enemies="..avgMax(t.enemies).." player="..avgMax(t.player).." worldFX="..avgMax(t.world_fx).." projectiles="..avgMax(t.projectiles).." loot="..avgMax(t.loot).." ui="..avgMax(t.ui),
         "  memMiB first/last/peak lua="..firstLastPeak(r.heap).." textures="..firstLastPeak(r.texture).." | drawCalls avg/peak="..avgMax(r.drawcalls).." batched="..avgMax(r.batched).." canvasSwitches="..avgMax(r.switches),
-        "  objects sampledPeak(enemy/proj/xp/particle/ring)="..(t.update.n>0 and string.format("%d/%d/%d/%d/%d",r.objects.enemies,r.objects.projectiles,r.objects.loot,r.objects.particles,r.objects.rings) or "-")
+        "  objects sampledPeak(enemy/proj/xp/particle/ring)="..(t.update.n>0 and string.format("%d/%d/%d/%d/%d",r.objects.enemies,r.objects.projectiles,r.objects.loot,r.objects.particles,r.objects.rings) or "-")..
+            " | hudCacheSamples(canvas/text/total)="..(r.hudTotal>0 and string.format("%d/%d/%d",r.hudCanvas,r.hudText,r.hudTotal) or "-")
     }
 end
 return P
